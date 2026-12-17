@@ -67,4 +67,4 @@ def ellipse(cx, cy, rx, ry, a0=0, a1=360, n=14, rot=0):
     return pts
 
 
-guard = None  # set by ibis.py: called before each batch of strokes
+guard = None  # optional callback, called before each batch of strokes

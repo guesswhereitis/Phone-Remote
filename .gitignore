@@ -10,3 +10,6 @@ shots/
 .dev.vars
 __pycache__/
 .kotlin/
+.signing
+*.jks
+*.keystore
