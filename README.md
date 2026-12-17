@@ -104,3 +104,7 @@ Write in any Claude chat: ***"What is on my phone screen right now?"***
 ---
 
 Want to build the app yourself or control the phone from Claude Code? See **[docs/DEVELOPERS.md](docs/DEVELOPERS.md)**.
+
+## License
+
+[MIT](LICENSE)

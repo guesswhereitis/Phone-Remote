@@ -20,5 +20,6 @@
   },
   "devDependencies": {
     "wrangler": "^4.171.1"
-  }
+  },
+  "license": "MIT"
 }
