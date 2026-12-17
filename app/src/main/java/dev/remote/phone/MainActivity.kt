@@ -68,7 +68,8 @@ class MainActivity : Activity() {
     private lateinit var greyHint: TextView
     private lateinit var permsBody: LinearLayout
     private lateinit var permsSummary: TextView
-    private lateinit var permsChevron: TextView
+    private lateinit var permsChevron: ImageView
+    private lateinit var permsIcon: FrameLayout
 
     private fun dp(v: Float) = (v * resources.displayMetrics.density)
     private fun dpi(v: Int) = dp(v.toFloat()).toInt()
@@ -244,19 +245,34 @@ class MainActivity : Activity() {
 
         // all other permissions: a card that folds out
         val checks = card()
+        checks.layoutTransition = android.animation.LayoutTransition()
         permsSummary = text("", 13f, p.sub)
-        permsChevron = text("▾", 18f, p.accent, bold = true)
-        permsBody = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        permsIcon = FrameLayout(this).apply {
+            addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.ic_shield) },
+                FrameLayout.LayoutParams(dpi(18), dpi(18), Gravity.CENTER))
+        }
+        permsChevron = ImageView(this).apply {
+            setImageResource(R.drawable.ic_chevron); setColorFilter(p.onTonal)
+            background = round(p.tonal, 100f)
+            setPadding(dpi(6), dpi(6), dpi(6), dpi(6))
+        }
+        permsBody = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; visibility = View.GONE
+            addView(View(this@MainActivity).apply { setBackgroundColor(p.outline) },
+                LinearLayout.LayoutParams(MATCH_PARENT, dpi(1)).apply { topMargin = dpi(12); bottomMargin = dpi(4) })
+        }
         checks.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dpi(4), 0, dpi(4))
             isClickable = true
             setOnClickListener { setPermsOpen(permsBody.visibility != View.VISIBLE) }
+            addView(permsIcon, LinearLayout.LayoutParams(dpi(32), dpi(32)).apply { marginEnd = dpi(14) })
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(text(getString(R.string.permissions), 14f, p.accent, bold = true))
+                addView(text(getString(R.string.permissions), 16f, p.text, bold = true))
                 addView(permsSummary)
             }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            addView(permsChevron)
+            addView(permsChevron, LinearLayout.LayoutParams(dpi(36), dpi(36)))
         })
         rowBattery = Row(getString(R.string.row_battery), getString(R.string.row_battery_hint), getString(R.string.allow)) { askBattery() }
         rowNotif = Row(getString(R.string.row_notif), getString(R.string.row_notif_hint), getString(R.string.allow)) {
@@ -301,6 +317,8 @@ class MainActivity : Activity() {
         server.addView(serverBody)
         col.addView(server)
         setServerOpen(Prefs.url(this).isBlank() || Prefs.key(this).isBlank())
+        col.removeView(server)
+        col.addView(server, col.indexOfChild(statusCard) + 1)
 
         // language
         val lang = card()
@@ -359,7 +377,7 @@ class MainActivity : Activity() {
 
     private fun setPermsOpen(open: Boolean) {
         permsBody.visibility = if (open) View.VISIBLE else View.GONE
-        permsChevron.text = if (open) "▴" else "▾"
+        permsChevron.animate().rotation(if (open) 180f else 0f).setDuration(200).start()
     }
 
     private fun setServerOpen(open: Boolean) {
@@ -422,6 +440,9 @@ class MainActivity : Activity() {
             has(Manifest.permission.READ_SMS), has(Manifest.permission.READ_CONTACTS), has(Manifest.permission.READ_CALL_LOG),
             has(Manifest.permission.CAMERA), has(Manifest.permission.RECORD_AUDIO))
         permsSummary.text = getString(R.string.perm_summary, perms.count { it }, perms.size)
+        val all = perms.all { it }
+        permsIcon.background = round(if (all) p.ok else p.warn, 100f)
+        (permsIcon.getChildAt(0) as ImageView).setColorFilter(if (all) p.onAccent else p.text)
         offButton.visibility = if (on) View.VISIBLE else View.GONE
         greyHint.visibility = if (on) View.GONE else View.VISIBLE
     }
