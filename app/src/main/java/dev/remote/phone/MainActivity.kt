@@ -132,11 +132,7 @@ class MainActivity : Activity() {
         background = round(bg, 100f)
         if (icon != 0) addView(ImageView(this@MainActivity).apply { setImageResource(icon); setColorFilter(fg) },
             FrameLayout.LayoutParams(dpi(18), dpi(18), Gravity.CENTER))
-        else addView(TextView(this@MainActivity).apply {
-            text = glyph; textSize = 16f; setTextColor(fg); gravity = Gravity.CENTER
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            includeFontPadding = false
-        }, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
+        else addView(GlyphView(this@MainActivity, glyph, fg), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         layoutParams = LinearLayout.LayoutParams(dpi(32), dpi(32)).apply { marginEnd = dpi(14) }
     }
 
@@ -324,7 +320,6 @@ class MainActivity : Activity() {
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(text(getString(R.string.server), 16f, p.text, bold = true))
-                addView(serverSummary)
             }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             addView(text(getString(R.string.change), 14f, p.accent, bold = true))
         })
@@ -501,4 +496,22 @@ class MainActivity : Activity() {
 
     override fun onResume() { super.onResume(); ui.post(tick) }
     override fun onPause() { super.onPause(); ui.removeCallbacks(tick) }
+}
+
+/** Draws one glyph centred by its real ink bounds, bold with a thin stroke. */
+private class GlyphView(ctx: android.content.Context, private val glyph: String, color: Int) : View(ctx) {
+    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        this.color = color
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        style = android.graphics.Paint.Style.FILL_AND_STROKE
+        textAlign = android.graphics.Paint.Align.LEFT
+    }
+    private val r = android.graphics.Rect()
+    override fun onDraw(c: android.graphics.Canvas) {
+        val d = resources.displayMetrics.density
+        paint.textSize = 17f * d
+        paint.strokeWidth = 0.9f * d
+        paint.getTextBounds(glyph, 0, glyph.length, r)
+        c.drawText(glyph, width / 2f - r.exactCenterX(), height / 2f - r.exactCenterY(), paint)
+    }
 }
