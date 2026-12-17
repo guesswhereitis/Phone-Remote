@@ -49,7 +49,7 @@ Use a password manager (or any password generator) to create **two different pas
 
 1. Press this button:
 
-   [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/guesswhereisit/Phone-Remote/tree/main/relay)
+   [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/guesswhereitis/Phone-Remote/tree/main/relay)
 
 2. Sign in to Cloudflare, or create a free account. Cloudflare will also ask to connect your GitHub account: it keeps a copy of the server's code there.
 3. When it asks for **KEY** and **MCP_SECRET**, paste password 1 and password 2.

@@ -49,7 +49,7 @@
 
 1. Нажмите эту кнопку:
 
-   [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/guesswhereisit/Phone-Remote/tree/main/relay)
+   [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/guesswhereitis/Phone-Remote/tree/main/relay)
 
 2. Войдите в Cloudflare или создайте бесплатный аккаунт. Cloudflare также попросит подключить ваш GitHub: туда он положит копию кода сервера.
 3. Когда он спросит **KEY** и **MCP_SECRET**, вставьте пароль 1 и пароль 2.
