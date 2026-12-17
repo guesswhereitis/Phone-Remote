@@ -1,14 +1,23 @@
 {
-  "name": "relay",
+  "name": "phone-relay",
   "version": "1.0.0",
-  "description": "",
+  "private": true,
+  "description": "Relay and MCP connector for Phone Remote: lets Claude use your Android phone",
   "main": "worker.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "cloudflare": {
+    "bindings": {
+      "KEY": {
+        "description": "The phone's password. Make up a long random one (30+ letters and digits) and keep it: you will enter it in the app."
+      },
+      "MCP_SECRET": {
+        "description": "Secret part of the connector address. Make up another long random one: it becomes https://<your worker>/mcp/<MCP_SECRET>."
+      }
+    }
+  },
   "devDependencies": {
     "wrangler": "^4.171.1"
   }

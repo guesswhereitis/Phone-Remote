@@ -1,0 +1,2 @@
+KEY=change-me-long-random-phone-key # the phone's password, entered in the app
+MCP_SECRET=change-me-long-random-connector-secret # secret part of the connector address

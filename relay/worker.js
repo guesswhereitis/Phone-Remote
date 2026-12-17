@@ -12,8 +12,14 @@
 
 import { handleMcp } from "./mcp.js";
 
+// Refuse to work with missing, short or example secrets (".dev.vars.example" values).
+const weak = (s) => !s || s.length < 16 || s.startsWith("change-me");
+
 export default {
   async fetch(req, env) {
+    if (weak(env.KEY) || weak(env.MCP_SECRET))
+      return new Response("Phone Remote relay is not set up: give KEY and MCP_SECRET long random values " +
+        "(Cloudflare dashboard → this worker → Settings → Variables and Secrets), then try again.\n", { status: 503 });
     // Pinned to Western Europe, next to the phone. The hint only applies when
     // the object is first created, hence the new name.
     const hub = env.HUB.get(env.HUB.idFromName("main-weur"), { locationHint: "weur" });
