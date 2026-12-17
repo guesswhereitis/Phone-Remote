@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Phone Remote</string>
+    <string name="service_desc">Удалённое управление телефоном через ваш сервер: чтение экрана, нажатия, ввод текста и скриншоты. Работает только пока включено здесь; отключить можно в любой момент из уведомления.</string>
+</resources>

@@ -1,0 +1,12 @@
+local.properties
+.gradle/
+build/
+app/build/
+relay/.wrangler/
+relay/node_modules/
+.relay
+shots/
+*.apk
+.dev.vars
+__pycache__/
+.kotlin/
