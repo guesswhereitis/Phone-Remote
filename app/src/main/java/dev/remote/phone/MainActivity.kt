@@ -326,8 +326,6 @@ class MainActivity : Activity() {
         server.addView(serverBody)
         col.addView(server)
         setServerOpen(Prefs.url(this).isBlank() || Prefs.key(this).isBlank())
-        col.removeView(server)
-        col.addView(server, col.indexOfChild(statusCard) + 1)
 
         // language
         val lang = card()
@@ -345,6 +343,11 @@ class MainActivity : Activity() {
             addView(text(getString(R.string.change), 14f, p.accent, bold = true))
         })
         col.addView(lang)
+
+        // order: status, accessibility, server, language, permissions
+        for (v in listOf(access, server, lang, checks)) col.removeView(v)
+        var at = col.indexOfChild(statusCard) + 1
+        for (v in listOf(access, server, lang, checks)) col.addView(v, at++)
 
         // off switch
         offButton = pill(getString(R.string.off_button), "danger") {
