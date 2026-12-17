@@ -54,7 +54,7 @@ Use a password manager (or any password generator) to create **two different pas
 2. Sign in to Cloudflare, or create a free account. Cloudflare will also ask to connect your GitHub account: it keeps a copy of the server's code there.
 3. When it asks for **KEY** and **MCP_SECRET**, paste password 1 and password 2.
 4. Press **Deploy** and wait a minute.
-5. At the end you'll see your server's address, like `https://phone-relay.yourname.workers.dev`. **Copy it.**
+5. At the end you'll see your server's address, like `https://phone-relay.a1b2c3d4.workers.dev`. The middle part is your Cloudflare account's own name; it can look like random letters and digits, that's normal. **Copy it.**
 
 ### Step 3. Install the app on the phone
 
@@ -76,8 +76,10 @@ The top card turns green and says **Connected**. ✅
 2. Name: `Phone`. URL: your server address, then `/mcp/`, then password 2:
 
    ```
-   https://phone-relay.yourname.workers.dev/mcp/PASSWORD-2
+   https://phone-relay.a1b2c3d4.workers.dev/mcp/PASSWORD-2
    ```
+
+   This link works like a password: anyone who has it can use your phone. Don't post it or show it in screenshots.
 
 3. Save. In a chat, make sure the **Phone** connector is turned on.
 
