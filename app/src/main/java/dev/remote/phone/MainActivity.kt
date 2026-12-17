@@ -355,14 +355,13 @@ class MainActivity : Activity() {
     }
 
     private fun pickLanguage() {
-        val names = arrayOf(getString(R.string.lang_system)) + Lang.ALL.map { it.second }.toTypedArray()
-        val cur = Lang.current(this)
-        val checked = if (cur.isEmpty()) 0 else Lang.ALL.indexOfFirst { it.first == cur } + 1
+        val names = Lang.ALL.map { it.second }.toTypedArray()
+        val checked = Lang.ALL.indexOfFirst { it.first == Lang.current(this) }
         android.app.AlertDialog.Builder(this)
             .setTitle(R.string.language)
             .setSingleChoiceItems(names, checked) { d, which ->
                 d.dismiss()
-                Lang.set(this, if (which == 0) "" else Lang.ALL[which - 1].first)
+                Lang.set(this, Lang.ALL[which].first)
                 // Android 13+ restarts the screen itself with the new language
                 if (Build.VERSION.SDK_INT < 33) recreate()
             }
@@ -378,7 +377,8 @@ class MainActivity : Activity() {
 
     /** Fold the permission list open or shut by animating its height, so the cards below slide along. */
     private fun setPermsOpen(open: Boolean) {
-        permsChevron.animate().rotation(if (open) 180f else 0f).setDuration(220).start()
+        // flip, not rotate: a chevron turned halfway looks like a broken corner
+        permsChevron.animate().scaleY(if (open) -1f else 1f).setDuration(200).start()
         permsAnim?.cancel()
         val v = permsBody
         val from = if (v.visibility == View.VISIBLE) v.height else 0

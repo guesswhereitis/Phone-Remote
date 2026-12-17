@@ -38,7 +38,6 @@
     <string name="off_button">Desativar o controle remoto</string>
     <string name="off_hint">Você também pode desativar pelo botão na notificação.</string>
     <string name="language">Idioma</string>
-    <string name="lang_system">Idioma do sistema</string>
     <string name="status_off_title">Serviço desativado</string>
     <string name="status_off_sub">Ative-o em Acessibilidade</string>
     <string name="status_on_title">Conectado</string>

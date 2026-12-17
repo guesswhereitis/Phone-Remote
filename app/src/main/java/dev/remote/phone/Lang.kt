@@ -8,9 +8,10 @@ import android.os.LocaleList
 import java.util.Locale
 
 /**
- * App language. On Android 13+ it is the system per-app language (also shown in
- * Settings -> Apps -> Phone Remote -> Language); on older versions it is kept in
- * the app's preferences and applied to each screen and the service.
+ * App language: English by default, the phone's language automatically when the
+ * app has it, or the one chosen in the app. On Android 13+ the choice is the
+ * system per-app language (also in Settings -> Apps -> Phone Remote -> Language);
+ * on older versions it is kept in the app's preferences.
  */
 object Lang {
     /** Language tag to its own name. */
@@ -28,19 +29,25 @@ object Lang {
 
     private const val PREF = "lang"
 
-    /** Chosen language tag, or "" for the system language. */
+    /**
+     * Language in use: the one chosen in the app; if none was chosen, the phone's
+     * language when the app has it, otherwise English.
+     */
     fun current(c: Context): String {
-        if (Build.VERSION.SDK_INT >= 33) {
+        val chosen = if (Build.VERSION.SDK_INT >= 33) {
             val l = c.getSystemService(LocaleManager::class.java).applicationLocales
-            return if (l.isEmpty) "" else l[0].language
+            if (l.isEmpty) "" else l[0].language
+        } else Prefs.get(c).getString(PREF, "") ?: ""
+        if (chosen.isNotEmpty() && ALL.any { it.first == chosen }) return chosen
+        val device = LocaleList.getDefault()
+        for (i in 0 until device.size()) {
+            val tag = device[i].language
+            if (ALL.any { it.first == tag }) return tag
         }
-        return Prefs.get(c).getString(PREF, "") ?: ""
+        return "en"
     }
 
-    fun currentName(c: Context): String {
-        val tag = current(c)
-        return ALL.firstOrNull { it.first == tag }?.second ?: c.getString(R.string.lang_system)
-    }
+    fun currentName(c: Context): String = ALL.first { it.first == current(c) }.second
 
     fun set(c: Context, tag: String) {
         Prefs.get(c).edit().putString(PREF, tag).apply()

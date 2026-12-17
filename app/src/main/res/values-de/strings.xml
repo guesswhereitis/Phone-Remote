@@ -38,7 +38,6 @@
     <string name="off_button">Fernsteuerung ausschalten</string>
     <string name="off_hint">Du kannst sie auch mit der Schaltfläche in der Benachrichtigung ausschalten.</string>
     <string name="language">Sprache</string>
-    <string name="lang_system">Systemsprache</string>
     <string name="status_off_title">Dienst ist aus</string>
     <string name="status_off_sub">Schalte ihn in den Bedienungshilfen ein</string>
     <string name="status_on_title">Verbunden</string>

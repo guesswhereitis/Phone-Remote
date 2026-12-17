@@ -38,7 +38,6 @@
     <string name="off_button">Отключить управление</string>
     <string name="off_hint">Отключить можно и кнопкой в уведомлении.</string>
     <string name="language">Язык</string>
-    <string name="lang_system">Язык системы</string>
     <string name="status_off_title">Служба выключена</string>
     <string name="status_off_sub">Включите её в специальных возможностях</string>
     <string name="status_on_title">Подключено</string>

@@ -82,7 +82,7 @@ class RemoteService : AccessibilityService() {
         const val ACTION_CONFIRM = "dev.remote.phone.CONFIRM"
         private const val CONFIRM_CHANNEL = "confirm"
         private const val CONFIRM_NOTIF_ID = 2
-        const val VERSION = "0.8.4"
+        const val VERSION = "0.8.5"
         private val ACTING = setOf("tap", "long", "type", "swipe", "scroll", "key", "seq")
         private const val CHANNEL = "remote"
         private const val NOTIF_ID = 1

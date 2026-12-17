@@ -38,7 +38,6 @@
     <string name="off_button">Uzaktan kontrolü kapat</string>
     <string name="off_hint">Bildirimdeki düğmeyle de kapatabilirsiniz.</string>
     <string name="language">Dil</string>
-    <string name="lang_system">Sistem dili</string>
     <string name="status_off_title">Hizmet kapalı</string>
     <string name="status_off_sub">Erişilebilirlik ayarlarından açın</string>
     <string name="status_on_title">Bağlandı</string>

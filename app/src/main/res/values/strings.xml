@@ -39,7 +39,6 @@
     <string name="off_button">Turn off remote control</string>
     <string name="off_hint">You can also turn it off with the button in the notification.</string>
     <string name="language">Language</string>
-    <string name="lang_system">System language</string>
     <string name="status_off_title">Service is off</string>
     <string name="status_off_sub">Turn it on in Accessibility settings</string>
     <string name="status_on_title">Connected</string>

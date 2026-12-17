@@ -38,7 +38,6 @@
     <string name="off_button">关闭远程控制</string>
     <string name="off_hint">也可以用通知中的按钮关闭。</string>
     <string name="language">语言</string>
-    <string name="lang_system">系统语言</string>
     <string name="status_off_title">服务已关闭</string>
     <string name="status_off_sub">请在无障碍设置中开启</string>
     <string name="status_on_title">已连接</string>

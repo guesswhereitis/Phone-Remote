@@ -38,7 +38,6 @@
     <string name="off_button">रिमोट कंट्रोल बंद करें</string>
     <string name="off_hint">आप सूचना में दिए बटन से भी इसे बंद कर सकते हैं।</string>
     <string name="language">भाषा</string>
-    <string name="lang_system">सिस्टम की भाषा</string>
     <string name="status_off_title">सेवा बंद है</string>
     <string name="status_off_sub">इसे सुलभता सेटिंग में चालू करें</string>
     <string name="status_on_title">जुड़ा हुआ</string>
