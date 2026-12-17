@@ -66,6 +66,9 @@ class MainActivity : Activity() {
     private lateinit var serverSummary: TextView
     private lateinit var offButton: TextView
     private lateinit var greyHint: TextView
+    private lateinit var permsBody: LinearLayout
+    private lateinit var permsSummary: TextView
+    private lateinit var permsChevron: TextView
 
     private fun dp(v: Float) = (v * resources.displayMetrics.density)
     private fun dpi(v: Int) = dp(v.toFloat()).toInt()
@@ -224,12 +227,37 @@ class MainActivity : Activity() {
         statusCard.addView(stateSub.apply { setPadding(dpi(24), dpi(4), 0, 0) })
         col.addView(statusCard)
 
-        // checklist
-        val checks = card()
-        checks.addView(text(getString(R.string.permissions), 14f, p.accent, bold = true).apply { setPadding(0, 0, 0, dpi(4)) })
+        // accessibility: the one permission the app cannot work without, in its own card
+        val access = card()
         rowAccess = Row(getString(R.string.row_access), getString(R.string.row_access_hint), getString(R.string.open)) {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
+        access.addView(rowAccess.view)
+        greyHint = text(getString(R.string.grey_hint), 12f, p.sub).apply {
+            setPadding(0, dpi(6), 0, 0)
+            setOnClickListener {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            }
+        }
+        access.addView(greyHint)
+        col.addView(access)
+
+        // all other permissions: a card that folds out
+        val checks = card()
+        permsSummary = text("", 13f, p.sub)
+        permsChevron = text("▾", 18f, p.accent, bold = true)
+        permsBody = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        checks.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            isClickable = true
+            setOnClickListener { setPermsOpen(permsBody.visibility != View.VISIBLE) }
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(text(getString(R.string.permissions), 14f, p.accent, bold = true))
+                addView(permsSummary)
+            }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(permsChevron)
+        })
         rowBattery = Row(getString(R.string.row_battery), getString(R.string.row_battery_hint), getString(R.string.allow)) { askBattery() }
         rowNotif = Row(getString(R.string.row_notif), getString(R.string.row_notif_hint), getString(R.string.allow)) {
             if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
@@ -240,16 +268,8 @@ class MainActivity : Activity() {
         rowCallLog = Row(getString(R.string.row_calllog), getString(R.string.row_calllog_hint), getString(R.string.allow)) { askPerm(Manifest.permission.READ_CALL_LOG, 5) }
         rowCamera = Row(getString(R.string.row_camera), getString(R.string.row_camera_hint), getString(R.string.allow)) { askPerm(Manifest.permission.CAMERA, 6) }
         rowMic = Row(getString(R.string.row_mic), getString(R.string.row_mic_hint), getString(R.string.allow)) { askPerm(Manifest.permission.RECORD_AUDIO, 7) }
-        checks.addView(rowAccess.view); checks.addView(rowBattery.view); checks.addView(rowNotif.view); checks.addView(rowFiles.view)
-        checks.addView(rowSms.view); checks.addView(rowContacts.view); checks.addView(rowCallLog.view)
-        checks.addView(rowCamera.view); checks.addView(rowMic.view)
-        greyHint = text(getString(R.string.grey_hint), 12f, p.sub).apply {
-            setPadding(0, dpi(6), 0, 0)
-            setOnClickListener {
-                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
-            }
-        }
-        checks.addView(greyHint)
+        for (r in listOf(rowBattery, rowNotif, rowFiles, rowSms, rowContacts, rowCallLog, rowCamera, rowMic)) permsBody.addView(r.view)
+        checks.addView(permsBody)
         col.addView(checks)
 
         // server (folded when filled in)
@@ -337,6 +357,11 @@ class MainActivity : Activity() {
         super.attachBaseContext(Lang.wrap(base))
     }
 
+    private fun setPermsOpen(open: Boolean) {
+        permsBody.visibility = if (open) View.VISIBLE else View.GONE
+        permsChevron.text = if (open) "▴" else "▾"
+    }
+
     private fun setServerOpen(open: Boolean) {
         serverBody.visibility = if (open) View.VISIBLE else View.GONE
         val host = Prefs.url(this).removePrefix("https://").removePrefix("http://").trimEnd('/')
@@ -392,6 +417,11 @@ class MainActivity : Activity() {
         rowCallLog.set(has(Manifest.permission.READ_CALL_LOG), getString(R.string.allowed))
         rowCamera.set(has(Manifest.permission.CAMERA), getString(R.string.allowed))
         rowMic.set(has(Manifest.permission.RECORD_AUDIO), getString(R.string.allowed))
+        val perms = listOf(
+            getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName), notifAllowed(), filesAllowed(),
+            has(Manifest.permission.READ_SMS), has(Manifest.permission.READ_CONTACTS), has(Manifest.permission.READ_CALL_LOG),
+            has(Manifest.permission.CAMERA), has(Manifest.permission.RECORD_AUDIO))
+        permsSummary.text = getString(R.string.perm_summary, perms.count { it }, perms.size)
         offButton.visibility = if (on) View.VISIBLE else View.GONE
         greyHint.visibility = if (on) View.GONE else View.VISIBLE
     }

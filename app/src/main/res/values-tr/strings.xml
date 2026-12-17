@@ -59,4 +59,5 @@
     <string name="confirm_title">Claude onayınızı istiyor</string>
     <string name="confirm_allow">İzin ver</string>
     <string name="confirm_deny">Reddet</string>
+    <string name="perm_summary">%2$d izinden %1$d verildi</string>
 </resources>

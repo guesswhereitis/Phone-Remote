@@ -60,4 +60,5 @@
     <string name="confirm_title">Claude asks for your confirmation</string>
     <string name="confirm_allow">Allow</string>
     <string name="confirm_deny">Decline</string>
+    <string name="perm_summary">%1$d of %2$d allowed</string>
 </resources>

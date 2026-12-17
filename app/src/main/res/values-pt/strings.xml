@@ -59,4 +59,5 @@
     <string name="confirm_title">O Claude pede sua confirmação</string>
     <string name="confirm_allow">Permitir</string>
     <string name="confirm_deny">Recusar</string>
+    <string name="perm_summary">%1$d de %2$d permitidos</string>
 </resources>
