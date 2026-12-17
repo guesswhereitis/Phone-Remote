@@ -127,6 +127,19 @@ class MainActivity : Activity() {
         layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dpi(14) }
     }
 
+    /** Round 32dp mark at the start of a card header: a vector icon, or a character when icon is 0. */
+    private fun badge(icon: Int, glyph: String = "", bg: Int = p.tonal, fg: Int = p.onTonal) = FrameLayout(this).apply {
+        background = round(bg, 100f)
+        if (icon != 0) addView(ImageView(this@MainActivity).apply { setImageResource(icon); setColorFilter(fg) },
+            FrameLayout.LayoutParams(dpi(18), dpi(18), Gravity.CENTER))
+        else addView(TextView(this@MainActivity).apply {
+            text = glyph; textSize = 16f; setTextColor(fg); gravity = Gravity.CENTER
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            includeFontPadding = false
+        }, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
+        layoutParams = LinearLayout.LayoutParams(dpi(32), dpi(32)).apply { marginEnd = dpi(14) }
+    }
+
     /** Pill button: filled (accent), tonal or text style. */
     private fun pill(t: String, style: String = "filled", onClick: () -> Unit) = TextView(this).apply {
         text = t; textSize = 15f; gravity = Gravity.CENTER
@@ -289,7 +302,7 @@ class MainActivity : Activity() {
 
         // server (folded when filled in)
         val server = card()
-        serverSummary = text("", 13f, p.sub)
+        serverSummary = text("", 13f, p.sub).apply { maxLines = 1; isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.MIDDLE }
         val url = field(getString(R.string.server_url), Prefs.url(this), false)
         val key = field(getString(R.string.server_key), Prefs.key(this), true)
         serverBody = LinearLayout(this).apply {
@@ -305,10 +318,12 @@ class MainActivity : Activity() {
         server.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             isClickable = true
+            setPadding(0, dpi(4), 0, dpi(4))
             setOnClickListener { setServerOpen(serverBody.visibility != View.VISIBLE) }
+            addView(badge(R.drawable.ic_server, bg = p.ok, fg = p.onAccent))
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(text(getString(R.string.server), 14f, p.accent, bold = true))
+                addView(text(getString(R.string.server), 16f, p.text, bold = true))
                 addView(serverSummary)
             }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             addView(text(getString(R.string.change), 14f, p.accent, bold = true))
@@ -324,10 +339,12 @@ class MainActivity : Activity() {
         lang.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             isClickable = true
+            setPadding(0, dpi(4), 0, dpi(4))
             setOnClickListener { pickLanguage() }
+            addView(badge(0, "語", bg = p.ok, fg = p.onAccent))   // Japanese "language"
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(text(getString(R.string.language), 14f, p.accent, bold = true))
+                addView(text(getString(R.string.language), 16f, p.text, bold = true))
                 addView(text(Lang.currentName(this@MainActivity), 13f, p.sub))
             }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             addView(text(getString(R.string.change), 14f, p.accent, bold = true))
