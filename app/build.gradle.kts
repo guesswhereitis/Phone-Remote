@@ -21,8 +21,8 @@ android {
         applicationId = "dev.remote.phone"
         minSdk = 30
         targetSdk = 35
-        versionCode = 18
-        versionName = "0.8.3"
+        versionCode = 19
+        versionName = "0.8.4"
         buildConfigField("String", "RELAY_URL", "\"$relayUrl\"")
         buildConfigField("String", "RELAY_KEY", "\"$relayKey\"")
     }

@@ -245,7 +245,6 @@ class MainActivity : Activity() {
 
         // all other permissions: a card that folds out
         val checks = card()
-        checks.layoutTransition = android.animation.LayoutTransition()
         permsSummary = text("", 13f, p.sub)
         permsIcon = FrameLayout(this).apply {
             addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.ic_shield) },
@@ -375,9 +374,40 @@ class MainActivity : Activity() {
         super.attachBaseContext(Lang.wrap(base))
     }
 
+    private var permsAnim: android.animation.ValueAnimator? = null
+
+    /** Fold the permission list open or shut by animating its height, so the cards below slide along. */
     private fun setPermsOpen(open: Boolean) {
-        permsBody.visibility = if (open) View.VISIBLE else View.GONE
-        permsChevron.animate().rotation(if (open) 180f else 0f).setDuration(200).start()
+        permsChevron.animate().rotation(if (open) 180f else 0f).setDuration(220).start()
+        permsAnim?.cancel()
+        val v = permsBody
+        val from = if (v.visibility == View.VISIBLE) v.height else 0
+        val to = if (open) {
+            val w = (v.parent as View).width - (v.parent as View).paddingLeft - (v.parent as View).paddingRight
+            v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+            v.measuredHeight
+        } else 0
+        v.visibility = View.VISIBLE
+        v.layoutParams = v.layoutParams.apply { height = from }
+        permsAnim = android.animation.ValueAnimator.ofInt(from, to).apply {
+            duration = 260
+            interpolator = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
+            addUpdateListener {
+                v.layoutParams = v.layoutParams.apply { height = it.animatedValue as Int }
+                v.alpha = if (to > 0) (it.animatedFraction * 1.4f).coerceAtMost(1f) else 1f - it.animatedFraction
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                private var cancelled = false
+                override fun onAnimationCancel(a: android.animation.Animator) { cancelled = true }
+                override fun onAnimationEnd(a: android.animation.Animator) {
+                    if (cancelled) return
+                    if (open) { v.layoutParams = v.layoutParams.apply { height = WRAP_CONTENT }; v.alpha = 1f }
+                    else v.visibility = View.GONE
+                }
+            })
+            start()
+        }
     }
 
     private fun setServerOpen(open: Boolean) {
