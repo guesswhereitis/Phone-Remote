@@ -498,19 +498,18 @@ class MainActivity : Activity() {
     override fun onPause() { super.onPause(); ui.removeCallbacks(tick) }
 }
 
-/** Draws one glyph centred by its real ink bounds, bold with a thin stroke. */
+/** Draws one glyph centred by its real ink bounds, bold, no extra stroke. */
 private class GlyphView(ctx: android.content.Context, private val glyph: String, color: Int) : View(ctx) {
     private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         this.color = color
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        style = android.graphics.Paint.Style.FILL_AND_STROKE
+        typeface = Typeface.DEFAULT_BOLD
+        style = android.graphics.Paint.Style.FILL
         textAlign = android.graphics.Paint.Align.LEFT
     }
     private val r = android.graphics.Rect()
     override fun onDraw(c: android.graphics.Canvas) {
         val d = resources.displayMetrics.density
-        paint.textSize = 17f * d
-        paint.strokeWidth = 0.9f * d
+        paint.textSize = 16f * d
         paint.getTextBounds(glyph, 0, glyph.length, r)
         c.drawText(glyph, width / 2f - r.exactCenterX(), height / 2f - r.exactCenterY(), paint)
     }
