@@ -315,7 +315,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             isClickable = true
             setPadding(0, dpi(4), 0, dpi(4))
-            setOnClickListener { setServerOpen(serverBody.visibility != View.VISIBLE) }
+            setOnClickListener { setServerOpen(!serverOpen) }
             addView(badge(R.drawable.ic_server, bg = p.ok, fg = p.onAccent))
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
@@ -325,7 +325,7 @@ class MainActivity : Activity() {
         })
         server.addView(serverBody)
         col.addView(server)
-        setServerOpen(Prefs.url(this).isBlank() || Prefs.key(this).isBlank())
+        setServerOpen(Prefs.url(this).isBlank() || Prefs.key(this).isBlank(), animate = false)
 
         // language
         val lang = card()
@@ -388,14 +388,28 @@ class MainActivity : Activity() {
         super.attachBaseContext(Lang.wrap(base))
     }
 
-    private var permsAnim: android.animation.ValueAnimator? = null
 
     /** Fold the permission list open or shut by animating its height, so the cards below slide along. */
     private fun setPermsOpen(open: Boolean) {
         // flip, not rotate: a chevron turned halfway looks like a broken corner
         permsChevron.animate().scaleY(if (open) -1f else 1f).setDuration(200).start()
-        permsAnim?.cancel()
-        val v = permsBody
+        fold(permsBody, open)
+    }
+
+    private var serverOpen = false
+    private fun setServerOpen(open: Boolean, animate: Boolean = true) {
+        serverOpen = open
+        if (animate) fold(serverBody, open)
+        else serverBody.visibility = if (open) View.VISIBLE else View.GONE
+        val host = Prefs.url(this).removePrefix("https://").removePrefix("http://").trimEnd('/')
+        serverSummary.text = if (host.isBlank()) getString(R.string.not_set) else host
+    }
+
+    private val foldAnims = HashMap<View, android.animation.ValueAnimator>()
+
+    /** Folds a card body open or shut by animating its height (no LayoutTransition: it made cards overlap). */
+    private fun fold(v: View, open: Boolean) {
+        foldAnims.remove(v)?.cancel()
         val from = if (v.visibility == View.VISIBLE) v.height else 0
         val to = if (open) {
             val w = (v.parent as View).width - (v.parent as View).paddingLeft - (v.parent as View).paddingRight
@@ -405,7 +419,7 @@ class MainActivity : Activity() {
         } else 0
         v.visibility = View.VISIBLE
         v.layoutParams = v.layoutParams.apply { height = from }
-        permsAnim = android.animation.ValueAnimator.ofInt(from, to).apply {
+        foldAnims[v] = android.animation.ValueAnimator.ofInt(from, to).apply {
             duration = 260
             interpolator = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
             addUpdateListener {
@@ -417,18 +431,13 @@ class MainActivity : Activity() {
                 override fun onAnimationCancel(a: android.animation.Animator) { cancelled = true }
                 override fun onAnimationEnd(a: android.animation.Animator) {
                     if (cancelled) return
+                    foldAnims.remove(v)
                     if (open) { v.layoutParams = v.layoutParams.apply { height = WRAP_CONTENT }; v.alpha = 1f }
                     else v.visibility = View.GONE
                 }
             })
             start()
         }
-    }
-
-    private fun setServerOpen(open: Boolean) {
-        serverBody.visibility = if (open) View.VISIBLE else View.GONE
-        val host = Prefs.url(this).removePrefix("https://").removePrefix("http://").trimEnd('/')
-        serverSummary.text = if (host.isBlank()) getString(R.string.not_set) else host
     }
 
     private fun notifAllowed() = Build.VERSION.SDK_INT < 33 ||
