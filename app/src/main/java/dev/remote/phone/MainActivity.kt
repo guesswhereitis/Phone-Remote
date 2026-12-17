@@ -173,7 +173,7 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             view.addView(btn)
         }
-        fun set(done: Boolean, doneText: String = "Готово") {
+        fun set(done: Boolean, doneText: String = getString(R.string.done)) {
             mark.text = if (done) "✓" else "!"
             mark.setTextColor(if (done) p.onAccent else p.text)
             mark.background = round(if (done) p.ok else p.outline, 100f)
@@ -207,7 +207,7 @@ class MainActivity : Activity() {
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(text("Phone Remote", 26f, p.text, bold = true))
-                addView(text("Удалённое управление · v${RemoteService.VERSION}", 13f, p.sub))
+                addView(text(getString(R.string.subtitle, RemoteService.VERSION), 13f, p.sub))
             })
         })
 
@@ -226,25 +226,24 @@ class MainActivity : Activity() {
 
         // checklist
         val checks = card()
-        checks.addView(text("Разрешения", 14f, p.accent, bold = true).apply { setPadding(0, 0, 0, dpi(4)) })
-        rowAccess = Row("Специальные возможности", "Включите службу «Phone Remote»", "Открыть") {
+        checks.addView(text(getString(R.string.permissions), 14f, p.accent, bold = true).apply { setPadding(0, 0, 0, dpi(4)) })
+        rowAccess = Row(getString(R.string.row_access), getString(R.string.row_access_hint), getString(R.string.open)) {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
-        rowBattery = Row("Работа в фоне", "Снимите ограничение батареи", "Разрешить") { askBattery() }
-        rowNotif = Row("Уведомление", "Нужно для кнопки «Отключить»", "Разрешить") {
+        rowBattery = Row(getString(R.string.row_battery), getString(R.string.row_battery_hint), getString(R.string.allow)) { askBattery() }
+        rowNotif = Row(getString(R.string.row_notif), getString(R.string.row_notif_hint), getString(R.string.allow)) {
             if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         }
-        rowFiles = Row("Файлы на телефоне", "Доступ к общему хранилищу (Загрузки, Галерея…)", "Разрешить") { askFiles() }
-        rowSms = Row("СМС", "Чтение входящих сообщений (коды, уведомления банков)", "Разрешить") { askPerm(Manifest.permission.READ_SMS, 3) }
-        rowContacts = Row("Контакты", "Список контактов", "Разрешить") { askPerm(Manifest.permission.READ_CONTACTS, 4) }
-        rowCallLog = Row("Журнал звонков", "Кто и когда звонил", "Разрешить") { askPerm(Manifest.permission.READ_CALL_LOG, 5) }
-        rowCamera = Row("Камера", "Снимок по команде", "Разрешить") { askPerm(Manifest.permission.CAMERA, 6) }
-        rowMic = Row("Микрофон", "Запись звука по команде", "Разрешить") { askPerm(Manifest.permission.RECORD_AUDIO, 7) }
+        rowFiles = Row(getString(R.string.row_files), getString(R.string.row_files_hint), getString(R.string.allow)) { askFiles() }
+        rowSms = Row(getString(R.string.row_sms), getString(R.string.row_sms_hint), getString(R.string.allow)) { askPerm(Manifest.permission.READ_SMS, 3) }
+        rowContacts = Row(getString(R.string.row_contacts), getString(R.string.row_contacts_hint), getString(R.string.allow)) { askPerm(Manifest.permission.READ_CONTACTS, 4) }
+        rowCallLog = Row(getString(R.string.row_calllog), getString(R.string.row_calllog_hint), getString(R.string.allow)) { askPerm(Manifest.permission.READ_CALL_LOG, 5) }
+        rowCamera = Row(getString(R.string.row_camera), getString(R.string.row_camera_hint), getString(R.string.allow)) { askPerm(Manifest.permission.CAMERA, 6) }
+        rowMic = Row(getString(R.string.row_mic), getString(R.string.row_mic_hint), getString(R.string.allow)) { askPerm(Manifest.permission.RECORD_AUDIO, 7) }
         checks.addView(rowAccess.view); checks.addView(rowBattery.view); checks.addView(rowNotif.view); checks.addView(rowFiles.view)
         checks.addView(rowSms.view); checks.addView(rowContacts.view); checks.addView(rowCallLog.view)
         checks.addView(rowCamera.view); checks.addView(rowMic.view)
-        greyHint = text("Переключатель серый? Сведения о приложении → ⋮ → «Разрешить ограниченные настройки».",
-            12f, p.sub).apply {
+        greyHint = text(getString(R.string.grey_hint), 12f, p.sub).apply {
             setPadding(0, dpi(6), 0, 0)
             setOnClickListener {
                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
@@ -256,15 +255,15 @@ class MainActivity : Activity() {
         // server (folded when filled in)
         val server = card()
         serverSummary = text("", 13f, p.sub)
-        val url = field("Адрес сервера (https://…)", Prefs.url(this), false)
-        val key = field("Ключ доступа", Prefs.key(this), true)
+        val url = field(getString(R.string.server_url), Prefs.url(this), false)
+        val key = field(getString(R.string.server_key), Prefs.key(this), true)
         serverBody = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(url); addView(key)
-            addView(pill("Сохранить и переподключить") {
+            addView(pill(getString(R.string.save_reconnect)) {
                 Prefs.save(this@MainActivity, url.text.toString(), key.text.toString())
                 RemoteService.instance?.reconnectNow()
-                Toast.makeText(this@MainActivity, "Сохранено", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@MainActivity, getString(R.string.saved), Toast.LENGTH_SHORT).show()
                 setServerOpen(false)
             }.apply { layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dpi(14) } })
         }
@@ -274,21 +273,36 @@ class MainActivity : Activity() {
             setOnClickListener { setServerOpen(serverBody.visibility != View.VISIBLE) }
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(text("Сервер", 14f, p.accent, bold = true))
+                addView(text(getString(R.string.server), 14f, p.accent, bold = true))
                 addView(serverSummary)
             }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            addView(text("Изменить", 14f, p.accent, bold = true))
+            addView(text(getString(R.string.change), 14f, p.accent, bold = true))
         })
         server.addView(serverBody)
         col.addView(server)
         setServerOpen(Prefs.url(this).isBlank() || Prefs.key(this).isBlank())
 
+        // language
+        val lang = card()
+        lang.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            isClickable = true
+            setOnClickListener { pickLanguage() }
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(text(getString(R.string.language), 14f, p.accent, bold = true))
+                addView(text(Lang.currentName(this@MainActivity), 13f, p.sub))
+            }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(text(getString(R.string.change), 14f, p.accent, bold = true))
+        })
+        col.addView(lang)
+
         // off switch
-        offButton = pill("Отключить управление", "danger") {
+        offButton = pill(getString(R.string.off_button), "danger") {
             RemoteService.instance?.disableSelf(); refresh()
         }.apply { layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dpi(20) } }
         col.addView(offButton)
-        col.addView(text("Отключить можно и кнопкой в уведомлении.", 12f, p.sub).apply {
+        col.addView(text(getString(R.string.off_hint), 12f, p.sub).apply {
             gravity = Gravity.CENTER; setPadding(0, dpi(8), 0, 0)
         })
 
@@ -303,10 +317,30 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
     }
 
+    private fun pickLanguage() {
+        val names = arrayOf(getString(R.string.lang_system)) + Lang.ALL.map { it.second }.toTypedArray()
+        val cur = Lang.current(this)
+        val checked = if (cur.isEmpty()) 0 else Lang.ALL.indexOfFirst { it.first == cur } + 1
+        android.app.AlertDialog.Builder(this)
+            .setTitle(R.string.language)
+            .setSingleChoiceItems(names, checked) { d, which ->
+                d.dismiss()
+                Lang.set(this, if (which == 0) "" else Lang.ALL[which - 1].first)
+                // Android 13+ restarts the screen itself with the new language
+                if (Build.VERSION.SDK_INT < 33) recreate()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(Lang.wrap(base))
+    }
+
     private fun setServerOpen(open: Boolean) {
         serverBody.visibility = if (open) View.VISIBLE else View.GONE
         val host = Prefs.url(this).removePrefix("https://").removePrefix("http://").trimEnd('/')
-        serverSummary.text = if (host.isBlank()) "Не настроен" else host
+        serverSummary.text = if (host.isBlank()) getString(R.string.not_set) else host
     }
 
     private fun notifAllowed() = Build.VERSION.SDK_INT < 33 ||
@@ -332,26 +366,32 @@ class MainActivity : Activity() {
 
     private fun refresh() {
         val on = RemoteService.instance != null
-        val st = RemoteService.status
+        val st = RemoteService.state
         val (color, title, sub) = when {
-            !on -> Triple(p.sub, "Служба выключена", "Включите её в специальных возможностях")
-            st == "подключено" -> Triple(p.ok, "Подключено", "Телефоном можно управлять удалённо")
-            st.startsWith("подключение") -> Triple(p.warn, "Подключение…", "Связываюсь с сервером")
-            else -> Triple(p.bad, "Нет связи", st.replaceFirstChar { it.uppercase() })
+            !on -> Triple(p.sub, getString(R.string.status_off_title), getString(R.string.status_off_sub))
+            st == RemoteService.State.CONNECTED -> Triple(p.ok, getString(R.string.status_on_title), getString(R.string.status_on_sub))
+            st == RemoteService.State.CONNECTING || st == RemoteService.State.OFF ->
+                Triple(p.warn, getString(R.string.status_connecting_title), getString(R.string.status_connecting_sub))
+            else -> Triple(p.bad, getString(R.string.status_error_title), when (st) {
+                RemoteService.State.NO_CONFIG -> getString(R.string.err_no_config)
+                RemoteService.State.KEY_REJECTED -> getString(R.string.err_key_rejected)
+                RemoteService.State.CLOSED -> getString(R.string.err_closed)
+                else -> getString(R.string.err_no_connection, RemoteService.detail)
+            })
         }
         dot.background = round(color, 100f)
         stateTitle.text = title
         stateSub.text = sub
         statusCard.background = round(blend(p.card, color, if (on) 0.12f else 0f), 28f)
-        rowAccess.set(on, "Служба включена")
-        rowBattery.set(getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName), "Без ограничений")
-        rowNotif.set(notifAllowed(), "Разрешено")
-        rowFiles.set(filesAllowed(), "Разрешено")
-        rowSms.set(has(Manifest.permission.READ_SMS), "Разрешено")
-        rowContacts.set(has(Manifest.permission.READ_CONTACTS), "Разрешено")
-        rowCallLog.set(has(Manifest.permission.READ_CALL_LOG), "Разрешено")
-        rowCamera.set(has(Manifest.permission.CAMERA), "Разрешено")
-        rowMic.set(has(Manifest.permission.RECORD_AUDIO), "Разрешено")
+        rowAccess.set(on, getString(R.string.service_on))
+        rowBattery.set(getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName), getString(R.string.unrestricted))
+        rowNotif.set(notifAllowed(), getString(R.string.allowed))
+        rowFiles.set(filesAllowed(), getString(R.string.allowed))
+        rowSms.set(has(Manifest.permission.READ_SMS), getString(R.string.allowed))
+        rowContacts.set(has(Manifest.permission.READ_CONTACTS), getString(R.string.allowed))
+        rowCallLog.set(has(Manifest.permission.READ_CALL_LOG), getString(R.string.allowed))
+        rowCamera.set(has(Manifest.permission.CAMERA), getString(R.string.allowed))
+        rowMic.set(has(Manifest.permission.RECORD_AUDIO), getString(R.string.allowed))
         offButton.visibility = if (on) View.VISIBLE else View.GONE
         greyHint.visibility = if (on) View.GONE else View.VISIBLE
     }

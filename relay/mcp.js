@@ -19,7 +19,7 @@ Rules from the owner (always follow):
 When to ask the owner (phone_confirm) and when to act alone:
 - Act alone for routine, reversible steps: opening apps, navigating, scrolling, searching, reading, filling in a form you will not submit, saving files, toggling things the user explicitly asked for.
 - Before an important or irreversible step, call phone_confirm first, with a short clear question that names the action and the exact target (who receives what, what gets deleted, which setting changes), and act only if the answer is "yes". This covers: sending a message, email or post to other people; deleting data, chats, files, contacts or accounts; changing passwords, security, privacy or account settings; granting permissions or installing/uninstalling apps; sharing personal data (documents, address, photos) with others; booking, cancelling or signing anything; any step you could not undo. If the user's request already named this exact action and target ("send X to Y"), confirm anyway only when something is unclear or bigger than asked.
-- The owner answers on the phone itself (a notification with Разрешить / Отклонить), so they do not have to come back to the chat. "no" means stop and tell the user; "timeout" means do not act, tell the user it is waiting for them.
+- The owner answers on the phone itself (a notification with Allow / Decline in the phone's language), so they do not have to come back to the chat. "no" means stop and tell the user; "timeout" means do not act, tell the user it is waiting for them.
 - Payments and purchases are different: never press the final pay/buy/send-money button even after a confirmation; stop there and let the user press it.
 Files:
 - phone_file_put saves a file on the phone (from a link, text or base64), by default into Download/Claude. It never replaces an existing file unless overwrite=true. The file shows up at once in My Files, the gallery and file pickers, so it can then be attached or uploaded in any app (choose it in the app's file picker under Downloads/Claude).
@@ -66,8 +66,8 @@ const TOOLS = [
       timeout: { type: "integer", description: "Milliseconds, default 15000, max 100000" } }), annotations: { readOnlyHint: true } },
   { name: "phone_notifications", description: "Recent notifications (app and text).",
     inputSchema: S({ n: { type: "integer", description: "How many, default 20" } }), annotations: { readOnlyHint: true } },
-  { name: "phone_confirm", description: "Ask the owner on the phone itself: a notification with Разрешить / Отклонить (Allow needs the phone unlocked). Use before important or irreversible actions. Returns yes, no or timeout. While the question waits, all other phone commands are refused.",
-    inputSchema: S({ question: { type: "string", description: "Short question in the user's language naming the action and target, e.g. \"Отправить письмо «Termin» на info@example.de?\"" },
+  { name: "phone_confirm", description: "Ask the owner on the phone itself: a notification with Allow / Decline (Allow needs the phone unlocked). Use before important or irreversible actions. Returns yes, no or timeout. While the question waits, all other phone commands are refused.",
+    inputSchema: S({ question: { type: "string", description: "Short question in the user's language naming the action and target, e.g. \"Send the email 'Termin' to info@example.de?\"" },
       details: { type: "string", description: "Optional details shown under the question" },
       timeout: { type: "integer", description: "How long to wait, ms; default 90000, max 100000" } }, ["question"]) },
   { name: "phone_wake", description: "Turn the screen on (it does not unlock; the user unlocks).",
@@ -90,10 +90,10 @@ const pick = (a, keys) => Object.fromEntries(keys.filter((k) => a[k] !== undefin
 
 function textResult(res, extra = "") {
   const { ui, shot, id, ui_hash, relay_ms, ...rest } = res;
-  let head = res.ok ? "OK" : "ОШИБКА: " + res.error;
+  let head = res.ok ? "OK" : "ERROR: " + res.error;
   const info = Object.entries(rest).filter(([k]) => !["ok", "error"].includes(k)).map(([k, v]) => `${k}=${typeof v === "object" ? JSON.stringify(v) : v}`).join(" ");
   if (info) head += "  " + info;
-  if (res.changed === false) head += "\nВНИМАНИЕ: экран не изменился — действие, похоже, не сработало.";
+  if (res.changed === false) head += "\nWARNING: the screen did not change; the action probably did not work.";
   return { content: [{ type: "text", text: head + extra + (ui ? "\n" + ui.trimEnd() : "") }], isError: !res.ok };
 }
 
@@ -104,7 +104,7 @@ const MIME = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "i
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", zip: "application/zip",
   mp3: "audio/mpeg", m4a: "audio/mp4", mp4: "video/mp4", apk: "application/vnd.android.package-archive" };
 const extOf = (n) => (n.match(/\.([A-Za-z0-9]+)$/) || [])[1]?.toLowerCase() || "";
-const fmtSize = (b) => b < 1024 ? b + " Б" : b < 1048576 ? (b / 1024).toFixed(0) + " КБ" : (b / 1048576).toFixed(1) + " МБ";
+const fmtSize = (b) => b < 1024 ? b + " B" : b < 1048576 ? (b / 1024).toFixed(0) + " KB" : (b / 1048576).toFixed(1) + " MB";
 const cleanName = (n) => n.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").trim().slice(0, 150);
 
 // German local time (CET/CEST: summer time from the last Sunday of March to the last Sunday of October, 01:00 UTC)
@@ -133,7 +133,7 @@ async function callTool(hub, name, a) {
   switch (name) {
     case "phone_status": {
       const st = await hub.phoneInfo();
-      if (!st.online) return { content: [{ type: "text", text: "Телефон не подключён: попросите пользователя открыть приложение Phone Remote." }], isError: true };
+      if (!st.online) return { content: [{ type: "text", text: "The phone is not connected: ask the user to open the Phone Remote app." }], isError: true };
       const r = await run({ op: "state", ui: false });
       return { content: [{ type: "text", text: JSON.stringify({ ...st.info, ...r, id: undefined, relay_ms: undefined }) }], isError: !r.ok };
     }
@@ -149,8 +149,8 @@ async function callTool(hub, name, a) {
       const r = await run(cmd);
       if (!r.ok || !r.shot) return textResult(r);
       const s = r.shot;
-      const note = `Скриншот ${s.w}x${s.h}, масштаб ${s.scale}: координаты экрана = пиксели / ${s.scale}` +
-        (s.x0 !== undefined ? ` + (${s.x0},${s.y0})` : "") + `. Впереди: ${r.front}`;
+      const note = `Screenshot ${s.w}x${s.h}, scale ${s.scale}: screen coordinates = pixels / ${s.scale}` +
+        (s.x0 !== undefined ? ` + (${s.x0},${s.y0})` : "") + `. In front: ${r.front}`;
       return { content: [{ type: "image", data: s.jpg || s.webp, mimeType: s.jpg ? "image/jpeg" : "image/webp" }, { type: "text", text: note }] };
     }
     case "phone_tap":
@@ -170,7 +170,7 @@ async function callTool(hub, name, a) {
       if (!r.ok) return textResult(r);
       const q = (a.q || "").toLowerCase();
       const list = (r.apps || []).filter((x) => !q || x.toLowerCase().includes(q));
-      return { content: [{ type: "text", text: list.join("\n") || "ничего не найдено" }] };
+      return { content: [{ type: "text", text: list.join("\n") || "nothing found" }] };
     }
     case "phone_open_url":
       return textResult(await run({ op: "url", url: a.url }));
@@ -182,7 +182,7 @@ async function callTool(hub, name, a) {
     case "phone_notifications": {
       const r = await run({ op: "notifs", n: Math.min(Number(a.n) || 20, 40), ui: false });
       if (!r.ok) return textResult(r);
-      return { content: [{ type: "text", text: (r.notifs || []).join("\n") || "уведомлений нет" }] };
+      return { content: [{ type: "text", text: (r.notifs || []).join("\n") || "no notifications" }] };
     }
     case "phone_files": {
       const path = (a.path || "Download").replace(/^\/+|\/+$/g, "");
@@ -191,9 +191,9 @@ async function callTool(hub, name, a) {
       const q = (a.q || "").toLowerCase();
       const list = (r.entries || []).filter((e) => !q || e.name.toLowerCase().includes(q))
         .sort((x, y) => y.modified - x.modified).slice(0, Math.min(Number(a.n) || 50, 300));
-      const lines = list.map((e) => (e.dir ? "[папка] " : "") + e.name + (e.dir ? "" : "  " + fmtSize(e.size)) +
+      const lines = list.map((e) => (e.dir ? "[folder] " : "") + e.name + (e.dir ? "" : "  " + fmtSize(e.size)) +
         "  " + berlin(e.modified));
-      return { content: [{ type: "text", text: `${path}/ (${(r.entries || []).length} всего)\n` + (lines.join("\n") || "пусто") }] };
+      return { content: [{ type: "text", text: `${path}/ (${(r.entries || []).length} in total)\n` + (lines.join("\n") || "empty") }] };
     }
     case "phone_file_get": {
       const r = await run({ op: "fget", path: a.path, ui: false, timeout: 60000 });
@@ -203,22 +203,22 @@ async function callTool(hub, name, a) {
       if (mime.startsWith("image/")) return { content: [{ type: "image", data: r.data, mimeType: mime }, note] };
       if (mime.startsWith("text/") || ["json", "xml", "csv", "md", "log", "ics", "vcf"].includes(ext)) {
         let t = fromB64Text(r.data);
-        if (t.length > 200000) t = t.slice(0, 200000) + "\n…(обрезано)";
+        if (t.length > 200000) t = t.slice(0, 200000) + "\n…(cut)";
         return { content: [note, { type: "text", text: t }] };
       }
       return { content: [note, { type: "resource", resource: { uri: "phone:///" + encodeURI(a.path), mimeType: mime, blob: r.data } }] };
     }
     case "phone_file_put": {
       const sources = ["url", "text", "base64"].filter((k) => a[k] !== undefined && a[k] !== null && a[k] !== "");
-      if (sources.length !== 1) return errText("укажите ровно один источник: url, text или base64");
+      if (sources.length !== 1) return errText("give exactly one source: url, text or base64");
       let data, name = a.name;
       if (a.url) {
-        let u; try { u = new URL(a.url); } catch { return errText("неверная ссылка"); }
-        if (!/^https?:$/.test(u.protocol)) return errText("нужна ссылка http(s)");
+        let u; try { u = new URL(a.url); } catch { return errText("invalid link"); }
+        if (!/^https?:$/.test(u.protocol)) return errText("an http(s) link is needed");
         const resp = await fetch(u.toString(), { redirect: "follow", headers: { "User-Agent": "Mozilla/5.0 (Linux; Android 14) PhoneRemote/1.0", Accept: "*/*" } });
-        if (!resp.ok) return errText(`скачать не удалось: HTTP ${resp.status}`);
+        if (!resp.ok) return errText(`download failed: HTTP ${resp.status}`);
         const buf = await resp.arrayBuffer();
-        if (buf.byteLength > 15 * 1048576) return errText("файл больше 15 МБ");
+        if (buf.byteLength > 15 * 1048576) return errText("file is larger than 15 MB");
         data = toB64(buf);
         if (!name) {
           const cd = resp.headers.get("content-disposition") || "";
@@ -228,30 +228,30 @@ async function callTool(hub, name, a) {
       } else if (a.text !== undefined && a.text !== "") data = textB64(a.text);
       else {
         data = String(a.base64).replace(/^data:[^,]*,/, "").replace(/\s+/g, "");
-        if (data.length > 21 * 1048576) return errText("файл больше 15 МБ");
+        if (data.length > 21 * 1048576) return errText("file is larger than 15 MB");
       }
       name = cleanName(name || "");
-      if (!name) return errText("укажите имя файла (name) с расширением");
+      if (!name) return errText("give a file name (name) with an extension");
       const folder = (a.folder || "Download/Claude").replace(/^\/+|\/+$/g, "");
       const r = await run({ op: "fput", path: folder + "/" + name, data, noclobber: !a.overwrite, ui: false, timeout: 90000 });
       if (!r.ok) return textResult(r);
-      return { content: [{ type: "text", text: `Сохранено на телефоне: ${r.path || folder + "/" + name} (${fmtSize(r.written)}). ` +
-        "Файл уже виден в «Моих файлах» и в окне выбора файлов (Загрузки → Claude)." }] };
+      return { content: [{ type: "text", text: `Saved on the phone: ${r.path || folder + "/" + name} (${fmtSize(r.written)}). ` +
+        "It is already visible in the file manager and in file pickers (Downloads → Claude)." }] };
     }
     case "phone_confirm": {
       const timeout = Math.min(Math.max(Number(a.timeout) || 90000, 5000), 100000);
       const text = a.details ? `${a.question}\n${a.details}` : a.question;
-      const r = await hub.command({ op: "confirm", title: "Claude: нужно ваше подтверждение", text, timeout, relay_timeout: timeout + 10000, ui: false });
+      const r = await hub.command({ op: "confirm", text, timeout, relay_timeout: timeout + 10000, ui: false });
       if (!r.ok) return textResult(r);
-      if (r.answer === undefined) return errText("приложение на телефоне устарело (нужна версия 0.7.0) — подтверждение недоступно, спросите пользователя в чате");
-      const msg = { yes: "Пользователь РАЗРЕШИЛ на телефоне.", no: "Пользователь ОТКЛОНИЛ на телефоне — не делайте этого.",
-        timeout: "Ответа нет (время вышло) — не делайте этого, сообщите пользователю, что ждёте его подтверждения." }[r.answer] || ("ответ: " + r.answer);
+      if (r.answer === undefined) return errText("the phone app is too old (0.7.0 needed): confirmation is not available, ask the user in the chat");
+      const msg = { yes: "The user ALLOWED it on the phone.", no: "The user DECLINED on the phone: do not do it.",
+        timeout: "No answer (time is up): do not do it; tell the user you are waiting for their confirmation." }[r.answer] || ("answer: " + r.answer);
       return { content: [{ type: "text", text: `answer=${r.answer}\n${msg}` }] };
     }
     case "phone_wake":
       return textResult(await run({ op: "wake" }));
     default:
-      return { content: [{ type: "text", text: "неизвестный инструмент: " + name }], isError: true };
+      return { content: [{ type: "text", text: "unknown tool: " + name }], isError: true };
   }
 }
 
@@ -273,7 +273,7 @@ async function handleOne(msg, hub) {
     case "tools/list": return rpcResult(id, { tools: TOOLS });
     case "tools/call":
       try { return rpcResult(id, await callTool(hub, params.name, params.arguments || {})); }
-      catch (e) { return rpcResult(id, { content: [{ type: "text", text: "сбой: " + e }], isError: true }); }
+      catch (e) { return rpcResult(id, { content: [{ type: "text", text: "failure: " + e }], isError: true }); }
     case "resources/list": return rpcResult(id, { resources: [] });
     case "prompts/list": return rpcResult(id, { prompts: [] });
     default: return rpcError(id, -32601, "method not found: " + method);

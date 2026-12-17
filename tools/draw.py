@@ -53,7 +53,7 @@ def send(strokes, batch=8):
         res = phone.call("/cmd", {"op": "paths", "paths": paths, "ui": False, "settle": 50,
                                   "timeout": min(budget, 100000)}, timeout=budget / 1000 + 20)
         if not res.get("ok"):
-            print("ОШИБКА при рисовании:", res.get("error")); break
+            print("ERROR while drawing:", res.get("error")); break
     return res
 
 

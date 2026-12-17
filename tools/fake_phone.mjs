@@ -10,10 +10,10 @@ ws.onopen = () => {
 };
 ws.onmessage = (ev) => {
   const cmd = JSON.parse(ev.data);
-  const ui = "# org.telegram.messenger app active\n[0] TextView \"Чаты\" @540,120\n[1] ImageButton desc=\"Новое сообщение\" @960,2200 click\n";
+  const ui = "# org.telegram.messenger app active\n[0] TextView \"Chats\" @540,120\n[1] ImageButton desc=\"New message\" @960,2200 click\n";
   const res = { id: cmd.id, ok: true, phone_ms: 5 };
-  if (cmd.op === "boom") Object.assign(res, { ok: false, error: "неизвестная команда: boom" });
-  if (cmd.ui !== false) res.ui = ui + `# выполнено: ${JSON.stringify(cmd)}\n`;
+  if (cmd.op === "boom") Object.assign(res, { ok: false, error: "unknown command: boom" });
+  if (cmd.ui !== false) res.ui = ui + `# done: ${JSON.stringify(cmd)}\n`;
   setTimeout(() => ws.send(JSON.stringify(res)), 20);
 };
 ws.onclose = (e) => { console.log("closed", e.code, e.reason); process.exit(0); };

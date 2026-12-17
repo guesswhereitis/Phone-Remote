@@ -27,7 +27,7 @@ export default {
       const proxy = {
         async command(cmd) {
           const r = await hub.fetch(new Request("https://hub/cmd?audit=1", { method: "POST", headers: auth, body: JSON.stringify(cmd) }));
-          try { return await r.json(); } catch { return { ok: false, error: "сервер: HTTP " + r.status }; }
+          try { return await r.json(); } catch { return { ok: false, error: "relay: HTTP " + r.status }; }
         },
         async phoneInfo() {
           const r = await hub.fetch(new Request("https://hub/status", { headers: auth }));
@@ -99,7 +99,7 @@ export class Hub {
 
     if (url.pathname === "/cmd" && req.method === "POST") {
       const ws = this.phone();
-      if (!ws) return Response.json({ ok: false, error: "телефон не подключён" }, { status: 503 });
+      if (!ws) return Response.json({ ok: false, error: "the phone is not connected" }, { status: 503 });
       let cmd;
       try { cmd = await req.json(); } catch { return Response.json({ ok: false, error: "bad json" }, { status: 400 }); }
       if (url.searchParams.get("audit")) return Response.json(await this.command(cmd));
@@ -112,7 +112,7 @@ export class Hub {
   // One command from the connector: to the phone (if online), noted in the audit log.
   async command(cmd) {
     const ws = this.phone();
-    const res = ws ? await this.send(ws, cmd) : { ok: false, error: "телефон не подключён: откройте приложение Phone Remote" };
+    const res = ws ? await this.send(ws, cmd) : { ok: false, error: "the phone is not connected: open the Phone Remote app" };
     try {
       const log = (await this.state.storage.get("audit")) || [];
       const { data, ...rest } = cmd;
@@ -138,10 +138,10 @@ export class Hub {
     const res = await new Promise((resolve) => {
       this.pending.set(id, resolve);
       setTimeout(() => {
-        if (this.pending.delete(id)) resolve({ id, ok: false, error: "таймаут: телефон не ответил" });
+        if (this.pending.delete(id)) resolve({ id, ok: false, error: "timeout: the phone did not answer" });
       }, timeout);
       try { ws.send(JSON.stringify(cmd)); }
-      catch (e) { this.pending.delete(id); resolve({ id, ok: false, error: "отправка не удалась: " + e }); }
+      catch (e) { this.pending.delete(id); resolve({ id, ok: false, error: "sending failed: " + e }); }
     });
     res.relay_ms = Date.now() - t0;
     if (opId !== undefined) res.id = opId;
@@ -157,7 +157,7 @@ export class Hub {
         const a = phone ? phone.deserializeAttachment() || {} : {};
         ws.send(JSON.stringify({ id: m.id, ok: true, online: !!phone, since: a.since || null, info: a.info || null }));
       } else if (!phone) {
-        ws.send(JSON.stringify({ id: m.id, ok: false, error: "телефон не подключён" }));
+        ws.send(JSON.stringify({ id: m.id, ok: false, error: "the phone is not connected" }));
       } else {
         const res = await this.send(phone, m);
         try { ws.send(JSON.stringify(res)); } catch {}
@@ -178,6 +178,6 @@ export class Hub {
     this.pending.clear();
   }
 
-  async webSocketClose(ws) { if (this.state.getTags(ws).includes("phone")) this.failPending("телефон отключился"); }
-  async webSocketError(ws) { if (this.state.getTags(ws).includes("phone")) this.failPending("ошибка соединения с телефоном"); }
+  async webSocketClose(ws) { if (this.state.getTags(ws).includes("phone")) this.failPending("the phone disconnected"); }
+  async webSocketError(ws) { if (this.state.getTags(ws).includes("phone")) this.failPending("connection error with the phone"); }
 }

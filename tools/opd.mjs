@@ -29,7 +29,7 @@ function connect() {
     };
     s.onclose = () => {
       if (ws === s) ws = null;
-      for (const [id, p] of pending) p({ id, ok: false, error: "канал к серверу закрылся" });
+      for (const [id, p] of pending) p({ id, ok: false, error: "the channel to the relay closed" });
       pending.clear();
       setTimeout(connect, 500);
       resolve(null);
@@ -43,11 +43,11 @@ setInterval(() => { if (ws) ws.send(JSON.stringify({ op: "status", id: "keepaliv
 
 async function send(cmd, timeoutMs) {
   const s = ws || (await ready);
-  if (!s) return { ok: false, error: "нет канала к серверу" };
+  if (!s) return { ok: false, error: "no channel to the relay" };
   const id = "c" + ++seq;
   return new Promise((resolve) => {
     pending.set(id, resolve);
-    setTimeout(() => { if (pending.delete(id)) resolve({ id, ok: false, error: "таймаут канала" }); }, timeoutMs);
+    setTimeout(() => { if (pending.delete(id)) resolve({ id, ok: false, error: "channel timeout" }); }, timeoutMs);
     s.send(JSON.stringify({ ...cmd, id }));
   });
 }

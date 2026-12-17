@@ -37,8 +37,8 @@ Claude chat / Claude Code ──► Cloudflare Worker (relay + MCP connector) �
 ## Safety
 
 - Anyone who has the key or the connector address can control the phone. Keep both secret. If they leak, change them with `wrangler secret put` and redeploy.
-- The notification "Удалённое управление включено" has a button that stops everything at once.
-- **Confirmations.** Before important actions (sending messages, deleting, security settings, installing apps, sharing documents), the connector asks on the phone: Разрешить / Отклонить. "Allow" needs the phone unlocked. While a question waits, all other commands are refused.
+- The notification "Remote control is on" has a button that stops everything at once.
+- **Confirmations.** Before important actions (sending messages, deleting, security settings, installing apps, sharing documents), the connector asks on the phone: Allow / Decline. "Allow" needs the phone unlocked. While a question waits, all other commands are refused.
 - **Rules in the connector.** It never types passwords, PINs or one-time codes, and it never presses the final payment button.
 - **Private data stays out of the connector:** SMS, contacts, call log, camera and microphone are not exposed there.
 - Connector calls are logged on the relay: `GET /audit` with `Authorization: Bearer KEY`.

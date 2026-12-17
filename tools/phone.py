@@ -6,14 +6,14 @@ Config: PHONE_URL / PHONE_KEY env vars, or the file .relay in the project root
 runs, which keeps the connection open; otherwise calls the relay directly.
 
 Targets: a number is an element index from the last screen; anything else is
-text (visible text, description or view id) — the phone finds it, scrolling
+text (visible text, description or view id); the phone finds it, scrolling
 the page if needed.
 
   phone.py status
   phone.py ui [--full]                  screen (--full: keyboard, system bars)
   phone.py shot [max]                   screenshot -> shots/latest.jpg
-  phone.py tap 12 | tap "Язык" | tap X Y
-  phone.py long 12 | long "текст"
+  phone.py tap 12 | tap "Language" | tap X Y
+  phone.py long 12 | long "text"
   phone.py type "text" [target] [--enter] [--append]
   phone.py swipe X1 Y1 X2 Y2 [ms]
   phone.py scroll down|up|left|right [target]
@@ -21,12 +21,12 @@ the page if needed.
   phone.py launch telegram              by name or package
   phone.py open locale|wifi|bluetooth|battery|display|sound|apps|app-info PKG|...
   phone.py intent ACTION [DATA]
-  phone.py waitfor "текст" [ms] [--gone]
-  phone.py seq 'tap Язык; waitfor Применить; tap Применить'
+  phone.py waitfor "text" [ms] [--gone]
+  phone.py seq 'tap Language; waitfor Apply; tap Apply'
   phone.py url https://...   |  apps  |  wake  |  wait [ms]  |  log [n]
   phone.py state                        screen on/locked, network, battery, app in front
   phone.py notifs [n]                   recent notifications (text)
-  phone.py waitchange [ms] ["текст"]    block until the screen changes / text appears
+  phone.py waitchange [ms] ["text"]    block until the screen changes / text appears
 
 Flags: --shot (add a screenshot), --noui, --exact, --noscroll, --settle MS
   --pkg PKG     act only if PKG is in front (checked on the phone, no extra trip)
@@ -79,7 +79,7 @@ def config():
             if k == "url" and not url: url = v
             if k == "key" and not key: key = v
     if not url or not key:
-        sys.exit("нет PHONE_URL/PHONE_KEY и файла .relay")
+        sys.exit("no PHONE_URL/PHONE_KEY and no .relay file")
     return url.rstrip("/"), key
 
 
@@ -130,7 +130,7 @@ def call(path, body=None, timeout=130):
         try: return json.load(e)
         except Exception: return {"ok": False, "error": f"HTTP {e.code}"}
     except (urllib.error.URLError, TimeoutError, OSError) as e:
-        return {"ok": False, "error": f"сервер недоступен: {getattr(e, 'reason', e)}"}
+        return {"ok": False, "error": f"relay unreachable: {getattr(e, 'reason', e)}"}
 
 
 def num(s):
@@ -183,7 +183,7 @@ def build(args, flags):
         elif page in SETTINGS:
             cmd = {"op": "intent", "action": SETTINGS[page]}
         else:
-            sys.exit("неизвестная страница: " + page + " (есть: " + ", ".join(list(SETTINGS) + list(APP_PAGES)) + ")")
+            sys.exit("unknown page: " + page + " (known: " + ", ".join(list(SETTINGS) + list(APP_PAGES)) + ")")
     elif op == "intent":
         cmd["action"] = rest[0]
         if len(rest) > 1: cmd["data"] = rest[1]
@@ -287,18 +287,18 @@ def main(argv):
             os.makedirs(os.path.dirname(HASH_FILE), exist_ok=True); open(HASH_FILE, "w").write(res["ui_hash"])
         except OSError: pass
     ok = res.get("ok")
-    head = "OK" if ok else "ОШИБКА: " + str(res.get("error"))
-    timing = f"всего {total} мс, телефон {res.get('phone_ms', '?')} мс"
+    head = "OK" if ok else "ERROR: " + str(res.get("error"))
+    timing = f"total {total} ms, phone {res.get('phone_ms', '?')} ms"
     extra = {k: v for k, v in res.items() if k not in ("ok", "error", "id", "phone_ms", "relay_ms", "ui_hash")}
     print(f"{head}  ({timing}){'  ' + json.dumps(extra, ensure_ascii=False) if extra else ''}")
     if shot:
         p = save_shot(shot)
         off = f" + ({shot['x0']},{shot['y0']})" if "x0" in shot else ""
-        print(f"скриншот: {p} ({shot['w']}x{shot['h']}, масштаб {shot['scale']:.3f} — "
-              f"координаты экрана = пиксели / масштаб{off})")
+        print(f"screenshot: {p} ({shot['w']}x{shot['h']}, scale {shot['scale']:.3f}; "
+              f"screen coordinates = pixels / scale{off})")
     if notifs: print("\n".join(notifs))
-    if res.get("ui_same"): print("(экран не изменился)")
-    if res.get("changed") is False: print("ВНИМАНИЕ: после действия экран тот же — похоже, нажатие не сработало")
+    if res.get("ui_same"): print("(screen unchanged)")
+    if res.get("changed") is False: print("WARNING: the screen is the same after the action; the tap probably did not land")
     if apps: print("\n".join(apps))
     if log: print(log)
     if ui: print(ui.rstrip())

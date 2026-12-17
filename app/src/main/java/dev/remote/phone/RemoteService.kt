@@ -72,14 +72,17 @@ import kotlin.math.min
  */
 class RemoteService : AccessibilityService() {
 
+    enum class State { OFF, NO_CONFIG, CONNECTING, CONNECTED, KEY_REJECTED, ERROR, CLOSED }
+
     companion object {
         @Volatile var instance: RemoteService? = null
-        @Volatile var status: String = "выключено"
+        @Volatile var state: State = State.OFF
+        @Volatile var detail: String = ""        // error text for State.ERROR
         const val ACTION_STOP = "dev.remote.phone.STOP"
         const val ACTION_CONFIRM = "dev.remote.phone.CONFIRM"
         private const val CONFIRM_CHANNEL = "confirm"
         private const val CONFIRM_NOTIF_ID = 2
-        const val VERSION = "0.7.0"
+        const val VERSION = "0.8.1"
         private val ACTING = setOf("tap", "long", "type", "swipe", "scroll", "key", "seq")
         private const val CHANNEL = "remote"
         private const val NOTIF_ID = 1
@@ -105,7 +108,7 @@ class RemoteService : AccessibilityService() {
     private var netCallback: ConnectivityManager.NetworkCallback? = null
 
     // ---- confirmation on the phone: one question at a time; while it waits, the single
-    // command thread is busy, so no other command (e.g. a tap on "Разрешить") can run.
+    // command thread is busy, so no other command (e.g. a tap on "Allow") can run.
     @Volatile private var confirmId = ""
     @Volatile private var confirmAnswer: String? = null
     @Volatile private var confirmLatch: CountDownLatch? = null
@@ -119,7 +122,7 @@ class RemoteService : AccessibilityService() {
     }
 
     private val stopReceiver = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, i: Intent) { log("остановлено из уведомления"); disableSelf() }
+        override fun onReceive(c: Context, i: Intent) { log("stopped from the notification"); disableSelf() }
     }
 
     // ------------------------------------------------------------------ logging
@@ -139,15 +142,17 @@ class RemoteService : AccessibilityService() {
 
     // ---------------------------------------------------------------- lifecycle
 
+    override fun attachBaseContext(base: Context) { super.attachBaseContext(Lang.wrap(base)) }
+
     override fun onServiceConnected() {
         instance = this
         running = true
         val prev = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
-            log("СБОЙ в ${t.name}: ${e.stackTraceToString().take(1500)}")
+            log("CRASH in ${t.name}: ${e.stackTraceToString().take(1500)}")
             prev?.uncaughtException(t, e)
         }
-        log("служба запущена (v$VERSION)")
+        log("service started (v$VERSION)")
         val filter = IntentFilter(ACTION_STOP)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(stopReceiver, filter, RECEIVER_NOT_EXPORTED)
         else registerReceiver(stopReceiver, filter)
@@ -166,11 +171,11 @@ class RemoteService : AccessibilityService() {
             private var first = true
             override fun onAvailable(network: Network) {
                 if (first) { first = false; return }      // the callback fires once at registration
-                log("сеть сменилась — переподключаюсь")
+                log("network changed, reconnecting")
                 main.post { reconnectNow() }
             }
         }
-        try { cm.registerDefaultNetworkCallback(cb); netCallback = cb } catch (e: Throwable) { log("нет NetworkCallback: ${e.message}") }
+        try { cm.registerDefaultNetworkCallback(cb); netCallback = cb } catch (e: Throwable) { log("no NetworkCallback: ${e.message}") }
     }
 
     private fun ignoredPkg(p: String) =
@@ -193,7 +198,8 @@ class RemoteService : AccessibilityService() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        log("смена конфигурации: ${newConfig.locales}")
+        log("configuration changed: ${newConfig.locales}")
+        if (running) showNotification()   // the app language may have changed
     }
 
     override fun onInterrupt() {}
@@ -214,13 +220,13 @@ class RemoteService : AccessibilityService() {
         ws?.close(1000, "off")
         ws = null
         getSystemService(NotificationManager::class.java).cancel(NOTIF_ID)
-        status = "выключено"
+        state = State.OFF
     }
 
     private fun showNotification() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Удалённое управление", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(CHANNEL, getString(R.string.notif_channel), NotificationManager.IMPORTANCE_LOW)
         )
         val stop = PendingIntent.getBroadcast(
             this, 0, Intent(ACTION_STOP).setPackage(packageName), PendingIntent.FLAG_IMMUTABLE
@@ -230,11 +236,11 @@ class RemoteService : AccessibilityService() {
         )
         val n = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_remote)
-            .setContentTitle("Удалённое управление включено")
-            .setContentText("Нажмите «Отключить», чтобы сразу прекратить")
+            .setContentTitle(getString(R.string.notif_title))
+            .setContentText(getString(R.string.notif_text))
             .setOngoing(true)
             .setContentIntent(open)
-            .addAction(Notification.Action.Builder(null, "Отключить", stop).build())
+            .addAction(Notification.Action.Builder(null, getString(R.string.notif_stop), stop).build())
             .build()
         nm.notify(NOTIF_ID, n)
     }
@@ -251,17 +257,17 @@ class RemoteService : AccessibilityService() {
         if (!running) return
         val url = Prefs.url(this).trim()
         val key = Prefs.key(this).trim()
-        if (url.isEmpty() || key.isEmpty()) { status = "не задан адрес сервера или ключ"; return }
+        if (url.isEmpty() || key.isEmpty()) { state = State.NO_CONFIG; return }
         val wsUrl = url.trimEnd('/')
             .replaceFirst("https://", "wss://")
             .replaceFirst("http://", "ws://") +
             "/phone?key=" + URLEncoder.encode(key, "UTF-8")
-        status = "подключение…"
+        state = State.CONNECTING
         ws = client.newWebSocket(Request.Builder().url(wsUrl).build(), object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 retryMs = 300
-                status = "подключено"
-                log("подключено")
+                state = State.CONNECTED
+                log("connected")
                 val dm = resources.displayMetrics
                 webSocket.send(JSONObject().put("hello", JSONObject()
                     .put("model", Build.MANUFACTURER + " " + Build.MODEL)
@@ -275,21 +281,21 @@ class RemoteService : AccessibilityService() {
                     // so nothing runs late or behind the owner's back
                     val id = try { JSONObject(text).optString("id") } catch (_: Throwable) { "" }
                     webSocket.send(JSONObject().put("id", id).put("ok", false)
-                        .put("error", "на телефоне ждёт ответа вопрос-подтверждение — сначала дождитесь ответа").toString())
+                        .put("error", "a confirmation question is waiting on the phone; wait for the answer first").toString())
                     return
                 }
                 worker.execute { handle(webSocket, text) }
             }
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 if (webSocket !== ws) return
-                status = if (response?.code == 403) "сервер отклонил ключ" else "нет связи: ${t.message}"
-                log("обрыв: ${t.javaClass.simpleName}: ${t.message} (код ${response?.code})")
+                if (response?.code == 403) state = State.KEY_REJECTED else { detail = t.message ?: t.javaClass.simpleName; state = State.ERROR }
+                log("connection lost: ${t.javaClass.simpleName}: ${t.message} (code ${response?.code})")
                 scheduleReconnect()
             }
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 if (webSocket !== ws) return
-                status = "соединение закрыто"
-                log("закрыто сервером: $code $reason")
+                state = State.CLOSED
+                log("closed by the server: $code $reason")
                 scheduleReconnect()
             }
         })
@@ -326,7 +332,7 @@ class RemoteService : AccessibilityService() {
                     val st = steps.getJSONObject(k)
                     if (!st.has("pkg") && cmd.has("pkg")) st.put("pkg", cmd.getString("pkg"))
                     try { acted = runStep(st, res) or acted }
-                    catch (e: Throwable) { throw IllegalStateException("шаг ${k + 1} (${st.optString("op")}): ${e.message}") }
+                    catch (e: Throwable) { throw IllegalStateException("step ${k + 1} (${st.optString("op")}): ${e.message}") }
                 }
                 res.put("steps_done", steps.length())
             } else acted = runStep(cmd, res)
@@ -354,7 +360,7 @@ class RemoteService : AccessibilityService() {
 
     /**
      * Screen into the reply, filtered on the phone so less goes over the wire:
-     *   q="текст"   only lines that contain it (window headers are kept)
+     *   q="text"   only lines that contain it (window headers are kept)
      *   only="click" only interactive elements
      *   since=HASH  the hash of a screen the operator already has: unchanged -> no text, ui_same=true
      */
@@ -392,7 +398,7 @@ class RemoteService : AccessibilityService() {
         var p = frontPkg()
         var tries = 0
         while (p != want && tries < 4 && (p == null || p == "com.android.systemui")) { Thread.sleep(150); p = frontPkg(); tries++ }
-        if (p != want) throw IllegalStateException("впереди $p, а не $want — ничего не нажимаю")
+        if (p != want) throw IllegalStateException("$p is in front, not $want; not touching anything")
     }
 
     /** Returns true if the step changed something on screen. */
@@ -431,7 +437,7 @@ class RemoteService : AccessibilityService() {
             "confirm" -> { res.put("answer", confirm(cmd)); false }
             "wait" -> { Thread.sleep(min(cmd.optLong("ms", 1000), 30_000)); false }
             "log" -> { res.put("log", logTail(cmd.optInt("n", 60))); false }
-            else -> throw IllegalArgumentException("неизвестная команда: $op")
+            else -> throw IllegalArgumentException("unknown command: $op")
         }
         if (acts) settle(cmd.optLong("settle", 1500))
         return acts
@@ -473,7 +479,7 @@ class RemoteService : AccessibilityService() {
 
     // ------------------------------------------------------------ finding nodes
 
-    private fun norm(s: String) = s.lowercase().replace('ё', 'е').trim()
+    private fun norm(s: String) = s.lowercase().replace('\u0451', '\u0435').trim()   // Russian yo -> ye
 
     /** Best match for a text among the current screen's elements. */
     private fun match(q: String, exact: Boolean): AccessibilityNodeInfo? {
@@ -516,14 +522,14 @@ class RemoteService : AccessibilityService() {
                 }
             }
         }
-        throw IllegalArgumentException("на экране нет «$q»")
+        throw IllegalArgumentException("not on screen: \"$q\"")
     }
 
     private fun nodeArg(cmd: JSONObject): AccessibilityNodeInfo? {
         if (cmd.has("t")) return findByText(cmd.getString("t"), cmd.optBoolean("exact", false), cmd.optBoolean("scroll", true))
         if (!cmd.has("i")) return null
         val i = cmd.getInt("i")
-        val n = entries.getOrNull(i)?.node ?: throw IllegalArgumentException("нет элемента [$i] — запросите ui заново")
+        val n = entries.getOrNull(i)?.node ?: throw IllegalArgumentException("no element [$i]; read the screen (ui) again")
         n.refresh()
         return n
     }
@@ -570,11 +576,11 @@ class RemoteService : AccessibilityService() {
         val name = cmd.getString("name")
         for (path in apkPaths(cmd.getString("pkg"))) java.util.zip.ZipFile(path).use { z ->
             val e = z.getEntry(name) ?: return@use
-            if (e.size > 6_000_000) throw IllegalArgumentException("файл больше 6 МБ: ${e.size}")
+            if (e.size > 6_000_000) throw IllegalArgumentException("file is larger than 6 MB: ${e.size}")
             res.put("name", name).put("size", e.size).put("data", Base64.encodeToString(z.getInputStream(e).readBytes(), Base64.NO_WRAP))
             return
         }
-        throw IllegalArgumentException("нет такого файла: $name")
+        throw IllegalArgumentException("no such file: $name")
     }
 
     // Shared storage (Downloads, Pictures, Documents, ...), needs MANAGE_EXTERNAL_STORAGE; granted once in the app.
@@ -582,13 +588,13 @@ class RemoteService : AccessibilityService() {
 
     private fun resolve(rel: String): File {
         val f = File(sharedRoot(), rel).canonicalFile
-        if (!f.path.startsWith(sharedRoot().canonicalFile.path)) throw IllegalArgumentException("вне общего хранилища: $rel")
+        if (!f.path.startsWith(sharedRoot().canonicalFile.path)) throw IllegalArgumentException("outside shared storage: $rel")
         return f
     }
 
     private fun requireFiles() {
         if (Build.VERSION.SDK_INT >= 30 && !android.os.Environment.isExternalStorageManager())
-            throw IllegalStateException("нет доступа к файлам: включите в приложении «Файлы на телефоне»")
+            throw IllegalStateException("no file access: allow \"Files on the phone\" in the app")
     }
 
     private fun fileList(cmd: JSONObject, res: JSONObject) {
@@ -604,15 +610,15 @@ class RemoteService : AccessibilityService() {
     private fun fileGet(cmd: JSONObject, res: JSONObject) {
         requireFiles()
         val f = resolve(cmd.getString("path"))
-        if (!f.isFile) throw IllegalArgumentException("нет такого файла: ${cmd.getString("path")}")
-        if (f.length() > 6_000_000) throw IllegalArgumentException("файл больше 6 МБ: ${f.length()}")
+        if (!f.isFile) throw IllegalArgumentException("no such file: ${cmd.getString("path")}")
+        if (f.length() > 6_000_000) throw IllegalArgumentException("file is larger than 6 MB: ${f.length()}")
         res.put("name", f.name).put("size", f.length()).put("data", Base64.encodeToString(f.readBytes(), Base64.NO_WRAP))
     }
 
     private fun filePut(cmd: JSONObject, res: JSONObject) {
         requireFiles()
         var f = resolve(cmd.getString("path"))
-        if (f.isDirectory) throw IllegalArgumentException("это папка: ${cmd.getString("path")}")
+        if (f.isDirectory) throw IllegalArgumentException("this is a folder: ${cmd.getString("path")}")
         // noclobber: never replace an existing file, save as "name (1).ext" instead
         if (cmd.optBoolean("noclobber", false) && f.exists()) {
             val base = f.nameWithoutExtension; val ext = f.extension.let { if (it.isEmpty()) "" else ".$it" }
@@ -640,11 +646,11 @@ class RemoteService : AccessibilityService() {
 
     private fun requirePerm(perm: String, label: String) {
         if (checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED)
-            throw IllegalStateException("нет разрешения «$label» — включите в приложении")
+            throw IllegalStateException("no \"$label\" permission; allow it in the app")
     }
 
     private fun smsList(cmd: JSONObject, res: JSONObject) {
-        requirePerm(Manifest.permission.READ_SMS, "СМС")
+        requirePerm(Manifest.permission.READ_SMS, "SMS")
         val n = cmd.optInt("n", 20).coerceIn(1, 200)
         val q = cmd.optString("q").takeIf { it.isNotEmpty() }?.lowercase()
         val out = JSONArray()
@@ -669,7 +675,7 @@ class RemoteService : AccessibilityService() {
     }
 
     private fun contactsList(cmd: JSONObject, res: JSONObject) {
-        requirePerm(Manifest.permission.READ_CONTACTS, "Контакты")
+        requirePerm(Manifest.permission.READ_CONTACTS, "Contacts")
         val n = cmd.optInt("n", 200).coerceIn(1, 2000)
         val q = cmd.optString("q").takeIf { it.isNotEmpty() }?.lowercase()
         val out = JSONArray(); val seen = HashSet<String>()
@@ -692,7 +698,7 @@ class RemoteService : AccessibilityService() {
     }
 
     private fun callLog(cmd: JSONObject, res: JSONObject) {
-        requirePerm(Manifest.permission.READ_CALL_LOG, "Журнал звонков")
+        requirePerm(Manifest.permission.READ_CALL_LOG, "Call log")
         val n = cmd.optInt("n", 20).coerceIn(1, 200)
         val out = JSONArray()
         contentResolver.query(
@@ -706,7 +712,7 @@ class RemoteService : AccessibilityService() {
             val iType = c.getColumnIndex(android.provider.CallLog.Calls.TYPE)
             val iDate = c.getColumnIndex(android.provider.CallLog.Calls.DATE)
             val iDur = c.getColumnIndex(android.provider.CallLog.Calls.DURATION)
-            val kind = mapOf(1 to "входящий", 2 to "исходящий", 3 to "пропущенный", 5 to "отклонён")
+            val kind = mapOf(1 to "incoming", 2 to "outgoing", 3 to "missed", 5 to "rejected")
             while (c.moveToNext() && out.length() < n) {
                 out.put(JSONObject().put("number", c.getString(iNum) ?: "")
                     .put("name", c.getString(iName) ?: "")
@@ -719,18 +725,18 @@ class RemoteService : AccessibilityService() {
 
     /** One JPEG from the back (or front) camera, headless via Camera2 + ImageReader. */
     private fun photo(cmd: JSONObject): JSONObject {
-        requirePerm(Manifest.permission.CAMERA, "Камера")
+        requirePerm(Manifest.permission.CAMERA, "Camera")
         val front = cmd.optString("cam") == "front"
         val cm = getSystemService(CameraManager::class.java)
         val camId = cm.cameraIdList.firstOrNull {
             cm.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) ==
                 (if (front) CameraCharacteristics.LENS_FACING_FRONT else CameraCharacteristics.LENS_FACING_BACK)
-        } ?: cm.cameraIdList.firstOrNull() ?: throw IllegalStateException("камера не найдена")
+        } ?: cm.cameraIdList.firstOrNull() ?: throw IllegalStateException("no camera found")
         val chars = cm.getCameraCharacteristics(camId)
         val sizes = chars.get(android.hardware.camera2.CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
             ?.getOutputSizes(ImageFormat.JPEG) ?: arrayOf()
         val size = sizes.minByOrNull { Math.abs(it.width * it.height - 1920 * 1080) } ?: sizes.firstOrNull()
-            ?: throw IllegalStateException("нет доступных размеров снимка")
+            ?: throw IllegalStateException("no picture sizes available")
         val reader = ImageReader.newInstance(size.width, size.height, ImageFormat.JPEG, 1)
         val thread = android.os.HandlerThread("cam").apply { start() }
         val handler = Handler(thread.looper)
@@ -750,35 +756,35 @@ class RemoteService : AccessibilityService() {
             val openLatch = CountDownLatch(1)
             var device: CameraDevice? = null
             if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED)
-                throw IllegalStateException("нет разрешения «Камера»")
+                throw IllegalStateException("no Camera permission")
             cm.openCamera(camId, object : android.hardware.camera2.CameraDevice.StateCallback() {
                 override fun onOpened(d: CameraDevice) { device = d; openLatch.countDown() }
                 override fun onDisconnected(d: CameraDevice) { d.close(); openLatch.countDown() }
-                override fun onError(d: CameraDevice, e: Int) { error = "камера: ошибка $e"; d.close(); openLatch.countDown() }
+                override fun onError(d: CameraDevice, e: Int) { error = "camera error $e"; d.close(); openLatch.countDown() }
             }, handler)
-            if (!openLatch.await(5, TimeUnit.SECONDS) || device == null) throw IllegalStateException(error ?: "камера не открылась")
+            if (!openLatch.await(5, TimeUnit.SECONDS) || device == null) throw IllegalStateException(error ?: "camera did not open")
             val dev = device!!
             val sessionLatch = CountDownLatch(1)
             var session: CameraCaptureSession? = null
             dev.createCaptureSession(listOf(reader.surface), object : CameraCaptureSession.StateCallback() {
                 override fun onConfigured(s: CameraCaptureSession) { session = s; sessionLatch.countDown() }
-                override fun onConfigureFailed(s: CameraCaptureSession) { error = "сессия камеры не настроилась"; sessionLatch.countDown() }
+                override fun onConfigureFailed(s: CameraCaptureSession) { error = "camera session could not be configured"; sessionLatch.countDown() }
             }, handler)
-            if (!sessionLatch.await(5, TimeUnit.SECONDS) || session == null) throw IllegalStateException(error ?: "сессия камеры не готова")
+            if (!sessionLatch.await(5, TimeUnit.SECONDS) || session == null) throw IllegalStateException(error ?: "camera session not ready")
             val req = dev.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
                 addTarget(reader.surface); set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
             }.build()
             session!!.capture(req, null, handler)
-            if (!latch.await(6, TimeUnit.SECONDS)) throw IllegalStateException("снимок не получен")
+            if (!latch.await(6, TimeUnit.SECONDS)) throw IllegalStateException("no picture received")
             dev.close()
-            val data = jpeg ?: throw IllegalStateException(error ?: "снимок пуст")
+            val data = jpeg ?: throw IllegalStateException(error ?: "empty picture")
             return JSONObject().put("jpg", Base64.encodeToString(data, Base64.NO_WRAP)).put("w", size.width).put("h", size.height)
         } finally { reader.close(); thread.quitSafely() }
     }
 
     /** Microphone recording, ms capped to 30s, file capped to 6 MB. */
     private fun record(cmd: JSONObject): JSONObject {
-        requirePerm(Manifest.permission.RECORD_AUDIO, "Микрофон")
+        requirePerm(Manifest.permission.RECORD_AUDIO, "Microphone")
         val ms = cmd.optLong("ms", 5000).coerceIn(500, 30_000)
         val f = File(cacheDir, "rec_${System.currentTimeMillis()}.m4a")
         val rec = MediaRecorder().apply {
@@ -794,7 +800,7 @@ class RemoteService : AccessibilityService() {
             try { rec.stop() } catch (_: Throwable) {}
             rec.release()
         }
-        if (f.length() > 6_000_000) { f.delete(); throw IllegalStateException("запись больше 6 МБ") }
+        if (f.length() > 6_000_000) { f.delete(); throw IllegalStateException("recording is larger than 6 MB") }
         val data = f.readBytes(); f.delete()
         return JSONObject().put("m4a", Base64.encodeToString(data, Base64.NO_WRAP)).put("ms", ms)
     }
@@ -805,7 +811,7 @@ class RemoteService : AccessibilityService() {
         val cm = getSystemService(ConnectivityManager::class.java)
         val caps = cm.getNetworkCapabilities(cm.activeNetwork)
         val net = when {
-            caps == null -> "нет"
+            caps == null -> "none"
             caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
             caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "mobile"
             else -> "other"
@@ -825,7 +831,7 @@ class RemoteService : AccessibilityService() {
             val found = match(q, cmd.optBoolean("exact", false)) != null
             if (found != gone) return
             if (SystemClock.uptimeMillis() > deadline)
-                throw IllegalStateException(if (gone) "«$q» не исчезло" else "«$q» не появилось")
+                throw IllegalStateException(if (gone) "\"$q\" did not disappear" else "\"$q\" did not appear")
             Thread.sleep(80)
         }
     }
@@ -854,7 +860,7 @@ class RemoteService : AccessibilityService() {
     private fun type(cmd: JSONObject) {
         val n = nodeArg(cmd)
             ?: findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-            ?: throw IllegalStateException("нет поля ввода в фокусе — укажите i или t")
+            ?: throw IllegalStateException("no focused input field; give i or t")
         var text = cmd.optString("text", "")
         if (cmd.optBoolean("append", false)) text = (n.text?.toString() ?: "") + text
         val args = Bundle().apply {
@@ -864,7 +870,7 @@ class RemoteService : AccessibilityService() {
             n.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             n.refresh()
             if (!n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args))
-                throw IllegalStateException("поле не принимает текст")
+                throw IllegalStateException("the field does not accept text")
         }
         if (cmd.optBoolean("enter", false)) {
             n.refresh()
@@ -930,7 +936,7 @@ class RemoteService : AccessibilityService() {
             if (!sent) latch.countDown()
         }
         latch.await(durationMs + 3000, TimeUnit.MILLISECONDS)
-        if (!ok) throw IllegalStateException("жест не выполнен (экран выключен или заблокирован?)")
+        if (!ok) throw IllegalStateException("gesture not performed (screen off or locked?)")
     }
 
     private fun key(k: String) {
@@ -943,9 +949,9 @@ class RemoteService : AccessibilityService() {
             "power" -> GLOBAL_ACTION_POWER_DIALOG
             "lock" -> GLOBAL_ACTION_LOCK_SCREEN
             "screenshot" -> GLOBAL_ACTION_TAKE_SCREENSHOT
-            else -> throw IllegalArgumentException("неизвестная клавиша: $k")
+            else -> throw IllegalArgumentException("unknown key: $k")
         }
-        if (!performGlobalAction(a)) throw IllegalStateException("действие $k не выполнено")
+        if (!performGlobalAction(a)) throw IllegalStateException("action $k not performed")
     }
 
     private fun intent(cmd: JSONObject) {
@@ -977,7 +983,7 @@ class RemoteService : AccessibilityService() {
             (all.firstOrNull { norm(it.first) == q }
                 ?: all.firstOrNull { norm(it.first).contains(q) }
                 ?: all.firstOrNull { it.second.lowercase().contains(q) })?.second
-                ?: throw IllegalArgumentException("приложение не найдено: $app")
+                ?: throw IllegalArgumentException("app not found: $app")
         }
         val intent = packageManager.getLaunchIntentForPackage(pkg)!!
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
@@ -992,16 +998,16 @@ class RemoteService : AccessibilityService() {
     }
 
     /**
-     * Ask the owner on the phone: a heads-up notification with "Разрешить" / "Отклонить".
-     * "Разрешить" needs the phone unlocked. Returns "yes", "no" or "timeout".
+     * Ask the owner on the phone: a heads-up notification with Allow / Decline (in the app language).
+     * Allow needs the phone unlocked. Returns "yes", "no" or "timeout".
      */
     private fun confirm(cmd: JSONObject): String {
-        val title = cmd.optString("title", "Claude просит подтверждение").take(120)
+        val title = cmd.optString("title").ifBlank { getString(R.string.confirm_title) }.take(120)
         val text = cmd.optString("text").take(1500)
         val timeout = cmd.optLong("timeout", 90_000).coerceIn(5_000, 110_000)
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CONFIRM_CHANNEL, "Подтверждения Claude", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "Вопросы перед важными действиями"; enableVibration(true)
+        nm.createNotificationChannel(NotificationChannel(CONFIRM_CHANNEL, getString(R.string.confirm_channel), NotificationManager.IMPORTANCE_HIGH).apply {
+            description = getString(R.string.confirm_channel_desc); enableVibration(true)
         })
         val id = java.util.UUID.randomUUID().toString()
         confirmId = id; confirmAnswer = null
@@ -1023,17 +1029,17 @@ class RemoteService : AccessibilityService() {
             .setOngoing(true)
             .setAutoCancel(false)
             .setTimeoutAfter(timeout)
-            .addAction(action("yes", "Разрешить", 101, true))
-            .addAction(action("no", "Отклонить", 102, false))
+            .addAction(action("yes", getString(R.string.confirm_allow), 101, true))
+            .addAction(action("no", getString(R.string.confirm_deny), 102, false))
             .build()
         wake()
         nm.notify(CONFIRM_NOTIF_ID, n)
-        log("подтверждение: $title — $text")
+        log("confirmation: $title - $text")
         val got = latch.await(timeout, TimeUnit.MILLISECONDS)
         nm.cancel(CONFIRM_NOTIF_ID)
         confirmId = ""; confirmLatch = null
         val ans = if (got) (confirmAnswer ?: "no") else "timeout"
-        log("ответ на подтверждение: $ans")
+        log("confirmation answer: $ans")
         return ans
     }
 
@@ -1052,7 +1058,7 @@ class RemoteService : AccessibilityService() {
 
     /**
      * Compact screen: one line per useful element.
-     *   [12] "Отправить" Button id=send @540,1830 click
+     *   [12] "Send" Button id=send @540,1830 click
      * Clickable containers without their own text take the text of their
      * children, and those children are not listed separately. By default only
      * app windows (and the focused system window, e.g. the notification shade)
@@ -1078,7 +1084,7 @@ class RemoteService : AccessibilityService() {
             sb.append('\n')
             walk(root, 0, false, list, sb, screen)
         }
-        if (keyboard && !full) sb.append("# (клавиатура открыта)\n")
+        if (keyboard && !full) sb.append("# (keyboard open)\n")
         entries = list
         return sb.toString()
     }
@@ -1203,9 +1209,9 @@ class RemoteService : AccessibilityService() {
             }
             if (err == ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT) Thread.sleep(350)
             else if (err == ERROR_TAKE_SCREENSHOT_SECURE_WINDOW)
-                throw IllegalStateException("на экране защищённое окно — скриншот запрещён приложением")
-            else if (err != -1) throw IllegalStateException("скриншот не удался, код $err")
+                throw IllegalStateException("a secure window is on screen; the app forbids screenshots")
+            else if (err != -1) throw IllegalStateException("screenshot failed, code $err")
         }
-        throw IllegalStateException("скриншот не получен")
+        throw IllegalStateException("no screenshot received")
     }
 }
